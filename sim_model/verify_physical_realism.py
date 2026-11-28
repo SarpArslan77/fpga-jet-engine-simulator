@@ -48,7 +48,7 @@ class ConfigPhysicalRealismVerifier:
             mapping fuel flow to thermal release [raw $Q16.16$ LSBs].
         mass_overflow_cooling_gain_quantized (int): Pre-quantized airflow cooling gain ($K_{\text{cool}}$)
             mapping spool rotation to mass-airflow cooling [raw $Q16.16$ LSBs].
-        physical_realism_results_file_path (Path): Filesystem path where simulated equilibrium
+        sr30_benchmark_file_path (Path): Filesystem path where simulated equilibrium
             operating line telemetry is exported.
     """
     sr30_benchmark_file_path: Path
@@ -61,7 +61,7 @@ class ConfigPhysicalRealismVerifier:
     combustion_heat_gain_quantized: int
     mass_overflow_cooling_gain_quantized: int
 
-    physical_realism_results_file_path: Path
+    sr30_benchmarck_file_path: Path
 
 #* ======= Physical Realism Verifier Class =======
 class PhysicalRealismVerifier:
@@ -190,7 +190,7 @@ class PhysicalRealismVerifier:
 
         # Exports the dataframe as a csv file.
         df.to_csv(
-            self._cfg.physical_realism_results_file_path,
+            self._cfg.sr30_benchmarck_file_path,
             index = False
         )
 
