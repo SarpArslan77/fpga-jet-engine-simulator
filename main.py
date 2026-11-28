@@ -24,6 +24,7 @@ from numpy.typing import NDArray
 from pandas import DataFrame
 
 # ------- Customs. -------
+from scripts.calculate_metrics import CalculatedMetrics, MetricsCalculator
 from scripts.config_loader import ConfigLoader, SystemConfig
 from scripts.generate_verilog_header_file import generate_verilog_header_file
 from scripts.locate_executables import ConfigExecutableLocater, ExecutableLocater
@@ -39,14 +40,13 @@ from sim_model.aircraft_engine_simulator_floating import (
 from sim_model.engine_datapath_fixed_point import ConfigEngineDatapathFixedPoint, EngineDatapathFixedPoint
 from sim_model.graph_visualizer import ConfigGraphVisualizer, GraphVisualizer
 from sim_model.verify_physical_realism import ConfigPhysicalRealismVerifier, PhysicalRealismVerifier
-from sim_model.verify_software import SoftwareVerifier
 
 #* ======= Main Pipeline =======
 if __name__ == "__main__":
     #* -------------------------------------------------------------------------
     #* [STAGE 1] System Paths & Root Configuration (CSST)
     #* -------------------------------------------------------------------------
-    # System Paths.
+    # -> System Paths.
     MAIN_DIR_PATH: Path = Path(__file__).resolve().parent
     RTL_DIR_PATH: Path = MAIN_DIR_PATH / "rtl"
     TB_DIR_PATH: Path = MAIN_DIR_PATH / "tb"
@@ -60,7 +60,7 @@ if __name__ == "__main__":
     SOFTWARE_RESULTS_FILE_PATH: Path = MAIN_DIR_PATH / "software_results.csv"
     SR30_BENCHMARK_FILE_PATH: Path = DATA_DIR_PATH / "sr30_benchmark.csv"
 
-    # Hardware Source Definitions.
+    # -> Hardware Source Definitions.
     TOP_MODULE: str = "aircraft_engine_simulator_top"
     VERILOG_SRC_FILE_PATHS: list[Path] = [
         RTL_DIR_PATH / "clock_prescaler.v",
@@ -71,11 +71,11 @@ if __name__ == "__main__":
         RTL_DIR_PATH / f"{TOP_MODULE}.v",
     ]
 
-    # Central Single Source of Truth (CSST).
+    # -> Central Single Source of Truth (CSST).
     config_loader = ConfigLoader()
     cfg: SystemConfig = config_loader.load_config(config_file_path=CONFIG_FILE_PATH)
 
-    # Derived Physics Parameters.
+    # -> Derived Physics Parameters.
     slowest_time_const: float = max(
         cfg.inertia.rotor_inertial_time_const,
         cfg.inertia.pressure_volume_time_const,
@@ -84,6 +84,14 @@ if __name__ == "__main__":
     # Dynamic plateau hold duration ensuring transient decay (> 4*tau).
     settling_duration: float = slowest_time_const * (-np.log(cfg.inertia.settling_band))
     plateau_duration: float = float(np.ceil(settling_duration))
+
+    # -> Other Constants.
+    STATE_NAMES: list[str] = [ 
+        "Fuel Flow",
+        "Rotational Speed",
+        "Compressor Pressure",
+        "Exhaust Gas Temperature"
+    ]
 
     #* -------------------------------------------------------------------------
     #* [STAGE 2] Command-Line Interface & Argument Parsing
@@ -366,9 +374,6 @@ if __name__ == "__main__":
         engine_datapath_fixed_point = engine_datapath_fixed_point
     )
 
-    # -> Software Verifier (Numerical Accuracy).
-    software_verifier = SoftwareVerifier()
-
     # -> Telemetry Graph Visualizer.
     config_graph_visualizer = ConfigGraphVisualizer(
         fuel_flow_floating_linestyle = "--",
@@ -430,7 +435,7 @@ if __name__ == "__main__":
         compressor_pressure_gain_quantized = cfg.gain.compressor_pressure_gain_quantized,
         combustion_heat_gain_quantized = cfg.gain.combustion_heat_gain_quantized,
         mass_overflow_cooling_gain_quantized = cfg.gain.mass_overflow_cooling_gain_quantized,
-        physical_realism_results_file_path = DATA_DIR_PATH / "physical_realism_test_data.csv",
+        sr30_benchmarck_file_path = DATA_DIR_PATH / "physical_realism_test_data.csv",
     )
     physical_realism_verifier = PhysicalRealismVerifier(
         config_physical_realism_verifier = config_physical_realism_verifier,
@@ -481,32 +486,37 @@ if __name__ == "__main__":
     print()
     print("Quantization Verification Results: ")
 
-    software_fuel_flow_error: NDArray[float64] = fuel_flow_history_floating - fuel_flow_history_fixed_point_scaled
-    software_speed_error: NDArray[float64] = speed_history_floating - speed_history_fixed_point_scaled
-    software_pressure_error: NDArray[float64] = pressure_history_floating - pressure_history_fixed_point_scaled
-    software_temperature_error: NDArray[float64] = temperature_history_floating - temperature_history_fixed_point_scaled
+    state_floating_fixed: list[
+        list[str], # State Names.
+        list[NDArray[float64]], # Reference Signals
+        list[NDArray[float64]] # Test Signals.
+    ] = [
+        STATE_NAMES,
+        [
+            fuel_flow_history_floating,
+            speed_history_floating,
+            pressure_history_floating,
+            temperature_history_floating
+        ],
+        [
+            fuel_flow_history_fixed_point_scaled,
+            speed_history_fixed_point_scaled,
+            pressure_history_fixed_point_scaled,
+            temperature_history_fixed_point_scaled
+        ]
+    ]
 
-    # Statistical Evaluation (MAE, ME, MSE, RMSE, SQNR).
-    software_verifier.run_software_verifier(
-        original_signal = fuel_flow_history_floating,
-        error = software_fuel_flow_error,
-        state_name = "Fuel Flow",
-    )
-    software_verifier.run_software_verifier(
-        original_signal = speed_history_floating,
-        error = software_speed_error,
-        state_name = "Rotational Speed",
-    )
-    software_verifier.run_software_verifier(
-        original_signal = pressure_history_floating,
-        error = software_pressure_error,
-        state_name = "Compressor Pressure",
-    )
-    software_verifier.run_software_verifier(
-        original_signal = temperature_history_floating,
-        error = software_temperature_error,
-        state_name = "Exhaust Gas Temperature",
-    )
+    # -> Statistical Evaluation (MAE, ABS-MAX, MSE, RMSE, SQNR).
+    for state_name, floating, fixed_point in zip(state_floating_fixed, strict = True):
+        calculated_metrics: CalculatedMetrics = MetricsCalculator.calculate_metrics(
+            arr_true = floating,
+            arr_pred = fixed_point
+        )
+
+        MetricsCalculator.print_metrics(
+            state_name = state_name,
+            calculated_metrics = calculated_metrics
+        )
 
     # Renders comparative verification waveforms.
     graph_visualizer.run_visualization(
@@ -555,32 +565,38 @@ if __name__ == "__main__":
     print()
     print("Physical Realism Verification Results (SR-30 Benchmark):")
 
-    physical_fuel_flow_error: NDArray[float64] = benchmark_fuel_flow_scaled - physical_realism_fuel_flow_history_scaled
-    physical_speed_error: NDArray[float64] = benchmark_speed_scaled - physical_realism_speed_history_scaled
-    physical_pressure_error: NDArray[float64] = benchmark_pressure_scaled - physical_realism_pressure_history_scaled
-    physical_temperature_error: NDArray[float64] = benchmark_temperature_scaled - physical_realism_temperature_history_scaled
+    # Defines the target mapping.
+    state_benchmark_realism: list[
+        list[str], # State Names.
+        list[NDArray[float64]], # Reference Signals
+        list[NDArray[float64]] # Test Signals.
+    ] = [
+        STATE_NAMES,
+        [
+            benchmark_fuel_flow_scaled,
+            benchmark_speed_scaled,
+            benchmark_pressure_scaled,
+            benchmark_temperature_scaled
+        ],
+        [
+            physical_realism_fuel_flow_history_scaled,
+            physical_realism_speed_history_scaled,
+            physical_realism_pressure_history_scaled,
+            physical_realism_temperature_history_scaled
+        ]
+    ]
 
-    # Statistical Evaluation (MAE, ME, MSE, RMSE, SQNR).
-    software_verifier.run_software_verifier( #TODO Change name to be sth more conventional.
-        original_signal = benchmark_fuel_flow_scaled,
-        error = physical_fuel_flow_error,
-        state_name = "Fuel Flow",
-    )
-    software_verifier.run_software_verifier(
-        original_signal = benchmark_speed_scaled,
-        error = physical_speed_error,
-        state_name = "Speed",
-    )
-    software_verifier.run_software_verifier(
-        original_signal = benchmark_pressure_scaled,
-        error = physical_pressure_error,
-        state_name = "Pressure",
-    )
-    software_verifier.run_software_verifier(
-        original_signal = benchmark_temperature_scaled,
-        error = physical_temperature_error,
-        state_name = "Temperature",
-    )
+    # -> Statistical Evaluation (MAE, ABS-MAX, MSE, RMSE, R2).
+    for state_name, benchmark, realism in zip(state_benchmark_realism, strict = True):
+        calculated_metrics: CalculatedMetrics = MetricsCalculator.calculate_metrics(
+            arr_true = benchmark,
+            arr_pred = realism
+        )
+
+        MetricsCalculator.print_metrics(
+            state_name = state_name,
+            calculated_metrics = calculated_metrics
+        )
 
     #* -------------------------------------------------------------------------
     #* [STAGE 9] Hardware Co-Simulation (Cocotb & Icarus Verilog)
