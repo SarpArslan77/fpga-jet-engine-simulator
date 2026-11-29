@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date         : Sun Nov  8 16:03:47 2026
+| Date         : Sun Nov 29 18:29:26 2026
 | Host         : [ANONYMIZED_BUILD_HOST]
 | Command      : report_timing_summary -file timing.rpt
 | Design       : aircraft_engine_simulator_top
@@ -138,7 +138,7 @@ Table of Contents
 
     WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
     -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-      0.022        0.000                      0                  951        0.132        0.000                      0                  951        5.000        0.000                       0                   643  
+      0.056        0.000                      0                  959        0.097        0.000                      0                  959        4.859        0.000                       0                   651  
 
 
 All user specified timing constraints are met.
@@ -151,7 +151,7 @@ All user specified timing constraints are met.
 
 Clock    Waveform(ns)       Period(ns)      Frequency(MHz)
 -----    ------------       ----------      --------------
-sys_clk  {0.000 5.500}      11.000          90.909          
+sys_clk  {0.000 5.359}      10.719          93.292          
 
 
 ------------------------------------------------------------------------------------------------
@@ -161,7 +161,7 @@ sys_clk  {0.000 5.500}      11.000          90.909
 
 Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
 -----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-sys_clk             0.022        0.000                      0                  951        0.132        0.000                      0                  951        5.000        0.000                       0                   643  
+sys_clk             0.056        0.000                      0                  959        0.097        0.000                      0                  959        4.859        0.000                       0                   651  
 
 
 ------------------------------------------------------------------------------------------------
@@ -192,26 +192,26 @@ Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing 
 From Clock:  sys_clk
   To Clock:  sys_clk
 
-Setup :            0  Failing Endpoints,  Worst Slack        0.022ns,  Total Violation        0.000ns
-Hold  :            0  Failing Endpoints,  Worst Slack        0.132ns,  Total Violation        0.000ns
-PW    :            0  Failing Endpoints,  Worst Slack        5.000ns,  Total Violation        0.000ns
+Setup :            0  Failing Endpoints,  Worst Slack        0.056ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.097ns,  Total Violation        0.000ns
+PW    :            0  Failing Endpoints,  Worst Slack        4.859ns,  Total Violation        0.000ns
 ---------------------------------------------------------------------------------------------------
 
 
 Max Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             0.022ns  (required time - arrival time)
-  Source:                 inst_calculate_target_values/pressure_mult_q[17]_i_94_psdsp/C
-                            (rising edge-triggered cell FDRE clocked by sys_clk  {rise@0.000ns fall@5.500ns period=11.000ns})
-  Destination:            inst_calculate_target_values/pressure_mult_q_reg[47]/D
-                            (rising edge-triggered cell FDRE clocked by sys_clk  {rise@0.000ns fall@5.500ns period=11.000ns})
+Slack (MET) :             0.056ns  (required time - arrival time)
+  Source:                 current_fuel_flow_r_reg[1]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk  {rise@0.000ns fall@5.359ns period=10.719ns})
+  Destination:            inst_calculate_target_values/heat_mult_q1_reg[47]/D
+                            (rising edge-triggered cell FDRE clocked by sys_clk  {rise@0.000ns fall@5.359ns period=10.719ns})
   Path Group:             sys_clk
   Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            11.000ns  (sys_clk rise@11.000ns - sys_clk rise@0.000ns)
-  Data Path Delay:        10.956ns  (logic 6.620ns (60.424%)  route 4.336ns (39.576%))
-  Logic Levels:           21  (CARRY4=17 LUT4=2 LUT5=2)
+  Requirement:            10.719ns  (sys_clk rise@10.719ns - sys_clk rise@0.000ns)
+  Data Path Delay:        10.688ns  (logic 6.131ns (57.364%)  route 4.557ns (42.636%))
+  Logic Levels:           18  (CARRY4=14 LUT2=1 LUT3=1 LUT4=2)
   Clock Path Skew:        -0.049ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    0.924ns = ( 11.924 - 11.000 ) 
+    Destination Clock Delay (DCD):    0.924ns = ( 11.643 - 10.719 ) 
     Source Clock Delay      (SCD):    0.973ns
     Clock Pessimism Removal (CPR):    0.000ns
   Clock Uncertainty:      0.035ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
@@ -224,85 +224,76 @@ Slack (MET) :             0.022ns  (required time - arrival time)
   -------------------------------------------------------------------    -------------------
                          (clock sys_clk rise edge)    0.000     0.000 r  
                                                       0.000     0.000 r  s_axi_aclk (IN)
-                         net (fo=646, unset)          0.973     0.973    inst_calculate_target_values/s_axi_aclk
-    SLICE_X7Y49          FDRE                                         r  inst_calculate_target_values/pressure_mult_q[17]_i_94_psdsp/C
+                         net (fo=654, unset)          0.973     0.973    s_axi_aclk
+    SLICE_X0Y41          FDRE                                         r  current_fuel_flow_r_reg[1]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X7Y49          FDRE (Prop_fdre_C_Q)         0.456     1.429 r  inst_calculate_target_values/pressure_mult_q[17]_i_94_psdsp/Q
-                         net (fo=2, routed)           0.629     2.058    inst_calculate_target_values/speed_squared_q_reg__0_n_105
-    SLICE_X6Y49          CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.520     2.578 r  inst_calculate_target_values/pressure_mult_q_reg[17]_i_61/CO[3]
-                         net (fo=1, routed)           0.001     2.579    inst_calculate_target_values/pressure_mult_q_reg[17]_i_61_n_0
-    SLICE_X6Y50          CARRY4 (Prop_carry4_CI_O[1])
-                                                      0.323     2.902 r  inst_calculate_target_values/pressure_mult_q_reg[17]_i_58/O[1]
-                         net (fo=17, routed)          1.194     4.096    inst_calculate_target_values/speed_squared_q32[5]
-    SLICE_X8Y47          LUT5 (Prop_lut5_I4_O)        0.306     4.402 r  inst_calculate_target_values/pressure_mult_q[17]_i_117/O
-                         net (fo=1, routed)           0.000     4.402    inst_calculate_target_values/pressure_mult_q[17]_i_117_n_0
-    SLICE_X8Y47          CARRY4 (Prop_carry4_S[1]_CO[3])
-                                                      0.533     4.935 r  inst_calculate_target_values/pressure_mult_q_reg[17]_i_95/CO[3]
-                         net (fo=1, routed)           0.000     4.935    inst_calculate_target_values/pressure_mult_q_reg[17]_i_95_n_0
-    SLICE_X8Y48          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     5.052 r  inst_calculate_target_values/pressure_mult_q_reg[17]_i_70/CO[3]
-                         net (fo=1, routed)           0.000     5.052    inst_calculate_target_values/pressure_mult_q_reg[17]_i_70_n_0
-    SLICE_X8Y49          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     5.169 r  inst_calculate_target_values/pressure_mult_q_reg[17]_i_59/CO[3]
-                         net (fo=1, routed)           0.001     5.170    inst_calculate_target_values/pressure_mult_q_reg[17]_i_59_n_0
-    SLICE_X8Y50          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     5.287 r  inst_calculate_target_values/pressure_mult_q_reg[21]_i_25/CO[3]
-                         net (fo=1, routed)           0.000     5.287    inst_calculate_target_values/pressure_mult_q_reg[21]_i_25_n_0
-    SLICE_X8Y51          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     5.404 r  inst_calculate_target_values/pressure_mult_q_reg[25]_i_25/CO[3]
-                         net (fo=1, routed)           0.000     5.404    inst_calculate_target_values/pressure_mult_q_reg[25]_i_25_n_0
-    SLICE_X8Y52          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     5.521 r  inst_calculate_target_values/pressure_mult_q_reg[29]_i_25/CO[3]
-                         net (fo=1, routed)           0.000     5.521    inst_calculate_target_values/pressure_mult_q_reg[29]_i_25_n_0
-    SLICE_X8Y53          CARRY4 (Prop_carry4_CI_O[0])
-                                                      0.219     5.740 r  inst_calculate_target_values/pressure_mult_q_reg[33]_i_26/O[0]
-                         net (fo=2, routed)           0.599     6.338    inst_calculate_target_values/pressure_mult_q_reg[33]_i_26_n_7
-    SLICE_X11Y52         LUT4 (Prop_lut4_I3_O)        0.320     6.658 r  inst_calculate_target_values/pressure_mult_q[33]_i_19/O
-                         net (fo=2, routed)           0.645     7.304    inst_calculate_target_values/pressure_mult_q[33]_i_19_n_0
-    SLICE_X11Y53         LUT5 (Prop_lut5_I4_O)        0.332     7.636 r  inst_calculate_target_values/pressure_mult_q[33]_i_23/O
-                         net (fo=1, routed)           0.000     7.636    inst_calculate_target_values/pressure_mult_q[33]_i_23_n_0
-    SLICE_X11Y53         CARRY4 (Prop_carry4_S[0]_CO[3])
-                                                      0.532     8.168 r  inst_calculate_target_values/pressure_mult_q_reg[33]_i_11/CO[3]
-                         net (fo=1, routed)           0.000     8.168    inst_calculate_target_values/pressure_mult_q_reg[33]_i_11_n_0
-    SLICE_X11Y54         CARRY4 (Prop_carry4_CI_O[1])
-                                                      0.334     8.502 r  inst_calculate_target_values/pressure_mult_q_reg[41]_i_11/O[1]
-                         net (fo=1, routed)           0.598     9.100    inst_calculate_target_values/pressure_mult_q_reg[41]_i_11_n_6
-    SLICE_X12Y54         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.683     9.783 r  inst_calculate_target_values/pressure_mult_q_reg[37]_i_11/CO[3]
-                         net (fo=1, routed)           0.000     9.783    inst_calculate_target_values/pressure_mult_q_reg[37]_i_11_n_0
-    SLICE_X12Y55         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     9.900 r  inst_calculate_target_values/pressure_mult_q_reg[41]_i_10/CO[3]
-                         net (fo=1, routed)           0.000     9.900    inst_calculate_target_values/pressure_mult_q_reg[41]_i_10_n_0
-    SLICE_X12Y56         CARRY4 (Prop_carry4_CI_O[0])
-                                                      0.219    10.119 r  inst_calculate_target_values/pressure_mult_q_reg[45]_i_6/O[0]
-                         net (fo=3, routed)           0.669    10.788    inst_calculate_target_values/pressure_mult_q_reg[45]_i_6_n_7
-    SLICE_X13Y55         LUT4 (Prop_lut4_I2_O)        0.295    11.083 r  inst_calculate_target_values/pressure_mult_q[41]_i_7/O
-                         net (fo=1, routed)           0.000    11.083    inst_calculate_target_values/pressure_mult_q[41]_i_7_n_0
-    SLICE_X13Y55         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.398    11.481 r  inst_calculate_target_values/pressure_mult_q_reg[41]_i_1/CO[3]
-                         net (fo=1, routed)           0.000    11.481    inst_calculate_target_values/pressure_mult_q_reg[41]_i_1_n_0
-    SLICE_X13Y56         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.114    11.595 r  inst_calculate_target_values/pressure_mult_q_reg[45]_i_1/CO[3]
-                         net (fo=1, routed)           0.000    11.595    inst_calculate_target_values/pressure_mult_q_reg[45]_i_1_n_0
-    SLICE_X13Y57         CARRY4 (Prop_carry4_CI_O[1])
-                                                      0.334    11.929 r  inst_calculate_target_values/pressure_mult_q_reg[47]_i_1/O[1]
-                         net (fo=1, routed)           0.000    11.929    inst_calculate_target_values/pressure_mult_q_reg[47]_i_1_n_6
-    SLICE_X13Y57         FDRE                                         r  inst_calculate_target_values/pressure_mult_q_reg[47]/D
+    SLICE_X0Y41          FDRE (Prop_fdre_C_Q)         0.419     1.392 r  current_fuel_flow_r_reg[1]/Q
+                         net (fo=31, routed)          1.408     2.800    inst_calculate_target_values/heat_mult_q1_reg[45]_i_25_0[1]
+    SLICE_X0Y59          LUT2 (Prop_lut2_I0_O)        0.299     3.099 r  inst_calculate_target_values/heat_mult_q1[17]_i_129/O
+                         net (fo=1, routed)           0.000     3.099    inst_calculate_target_values/heat_mult_q1[17]_i_129_n_0
+    SLICE_X0Y59          CARRY4 (Prop_carry4_S[1]_CO[3])
+                                                      0.550     3.649 r  inst_calculate_target_values/heat_mult_q1_reg[17]_i_104/CO[3]
+                         net (fo=1, routed)           0.000     3.649    inst_calculate_target_values/heat_mult_q1_reg[17]_i_104_n_0
+    SLICE_X0Y60          CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.114     3.763 r  inst_calculate_target_values/heat_mult_q1_reg[17]_i_74/CO[3]
+                         net (fo=1, routed)           0.000     3.763    inst_calculate_target_values/heat_mult_q1_reg[17]_i_74_n_0
+    SLICE_X0Y61          CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.114     3.877 r  inst_calculate_target_values/heat_mult_q1_reg[17]_i_63/CO[3]
+                         net (fo=1, routed)           0.000     3.877    inst_calculate_target_values/heat_mult_q1_reg[17]_i_63_n_0
+    SLICE_X0Y62          CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.114     3.991 r  inst_calculate_target_values/heat_mult_q1_reg[21]_i_30/CO[3]
+                         net (fo=1, routed)           0.000     3.991    inst_calculate_target_values/heat_mult_q1_reg[21]_i_30_n_0
+    SLICE_X0Y63          CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.114     4.105 r  inst_calculate_target_values/heat_mult_q1_reg[25]_i_31/CO[3]
+                         net (fo=1, routed)           0.000     4.105    inst_calculate_target_values/heat_mult_q1_reg[25]_i_31_n_0
+    SLICE_X0Y64          CARRY4 (Prop_carry4_CI_O[1])
+                                                      0.334     4.439 r  inst_calculate_target_values/heat_mult_q1_reg[29]_i_31/O[1]
+                         net (fo=2, routed)           0.963     5.402    inst_calculate_target_values/heat_mult_q1_reg[29]_i_31_n_6
+    SLICE_X3Y61          LUT3 (Prop_lut3_I1_O)        0.331     5.733 r  inst_calculate_target_values/heat_mult_q1[29]_i_22/O
+                         net (fo=2, routed)           0.666     6.399    inst_calculate_target_values/heat_mult_q1[29]_i_22_n_0
+    SLICE_X3Y61          LUT4 (Prop_lut4_I3_O)        0.326     6.725 r  inst_calculate_target_values/heat_mult_q1[29]_i_26/O
+                         net (fo=1, routed)           0.000     6.725    inst_calculate_target_values/heat_mult_q1[29]_i_26_n_0
+    SLICE_X3Y61          CARRY4 (Prop_carry4_S[1]_CO[3])
+                                                      0.550     7.275 r  inst_calculate_target_values/heat_mult_q1_reg[29]_i_11/CO[3]
+                         net (fo=1, routed)           0.000     7.275    inst_calculate_target_values/heat_mult_q1_reg[29]_i_11_n_0
+    SLICE_X3Y62          CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.114     7.389 r  inst_calculate_target_values/heat_mult_q1_reg[33]_i_11/CO[3]
+                         net (fo=1, routed)           0.000     7.389    inst_calculate_target_values/heat_mult_q1_reg[33]_i_11_n_0
+    SLICE_X3Y63          CARRY4 (Prop_carry4_CI_O[1])
+                                                      0.334     7.723 r  inst_calculate_target_values/heat_mult_q1_reg[37]_i_20/O[1]
+                         net (fo=1, routed)           0.685     8.408    inst_calculate_target_values/heat_mult_q1_reg[37]_i_20_n_6
+    SLICE_X8Y64          CARRY4 (Prop_carry4_S[1]_CO[3])
+                                                      0.836     9.244 r  inst_calculate_target_values/heat_mult_q1_reg[37]_i_11/CO[3]
+                         net (fo=1, routed)           0.000     9.244    inst_calculate_target_values/heat_mult_q1_reg[37]_i_11_n_0
+    SLICE_X8Y65          CARRY4 (Prop_carry4_CI_CO[3])
+                                                      0.117     9.361 r  inst_calculate_target_values/heat_mult_q1_reg[41]_i_10/CO[3]
+                         net (fo=1, routed)           0.000     9.361    inst_calculate_target_values/heat_mult_q1_reg[41]_i_10_n_0
+    SLICE_X8Y66          CARRY4 (Prop_carry4_CI_O[1])
+                                                      0.323     9.684 r  inst_calculate_target_values/heat_mult_q1_reg[45]_i_15/O[1]
+                         net (fo=3, routed)           0.835    10.519    inst_calculate_target_values/heat_mult_q1_reg[45]_i_15_n_6
+    SLICE_X6Y66          LUT4 (Prop_lut4_I1_O)        0.306    10.825 r  inst_calculate_target_values/heat_mult_q1[45]_i_5/O
+                         net (fo=1, routed)           0.000    10.825    inst_calculate_target_values/heat_mult_q1[45]_i_5_n_0
+    SLICE_X6Y66          CARRY4 (Prop_carry4_S[0]_CO[3])
+                                                      0.513    11.338 r  inst_calculate_target_values/heat_mult_q1_reg[45]_i_1/CO[3]
+                         net (fo=1, routed)           0.000    11.338    inst_calculate_target_values/heat_mult_q1_reg[45]_i_1_n_0
+    SLICE_X6Y67          CARRY4 (Prop_carry4_CI_O[1])
+                                                      0.323    11.661 r  inst_calculate_target_values/heat_mult_q1_reg[47]_i_1/O[1]
+                         net (fo=1, routed)           0.000    11.661    inst_calculate_target_values/heat_mult_q1_reg[47]_i_1_n_6
+    SLICE_X6Y67          FDRE                                         r  inst_calculate_target_values/heat_mult_q1_reg[47]/D
   -------------------------------------------------------------------    -------------------
 
-                         (clock sys_clk rise edge)   11.000    11.000 r  
-                                                      0.000    11.000 r  s_axi_aclk (IN)
-                         net (fo=646, unset)          0.924    11.924    inst_calculate_target_values/s_axi_aclk
-    SLICE_X13Y57         FDRE                                         r  inst_calculate_target_values/pressure_mult_q_reg[47]/C
-                         clock pessimism              0.000    11.924    
-                         clock uncertainty           -0.035    11.889    
-    SLICE_X13Y57         FDRE (Setup_fdre_C_D)        0.062    11.951    inst_calculate_target_values/pressure_mult_q_reg[47]
+                         (clock sys_clk rise edge)   10.719    10.719 r  
+                                                      0.000    10.719 r  s_axi_aclk (IN)
+                         net (fo=654, unset)          0.924    11.643    inst_calculate_target_values/s_axi_aclk
+    SLICE_X6Y67          FDRE                                         r  inst_calculate_target_values/heat_mult_q1_reg[47]/C
+                         clock pessimism              0.000    11.643    
+                         clock uncertainty           -0.035    11.608    
+    SLICE_X6Y67          FDRE (Setup_fdre_C_D)        0.109    11.717    inst_calculate_target_values/heat_mult_q1_reg[47]
   -------------------------------------------------------------------
-                         required time                         11.951    
-                         arrival time                         -11.929    
+                         required time                         11.717    
+                         arrival time                         -11.661    
   -------------------------------------------------------------------
-                         slack                                  0.022    
+                         slack                                  0.056    
 
 
 
@@ -310,16 +301,16 @@ Slack (MET) :             0.022ns  (required time - arrival time)
 
 Min Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             0.132ns  (arrival time - required time)
-  Source:                 inst_axi4_lite/control_reg_reg[10]/C
-                            (rising edge-triggered cell FDRE clocked by sys_clk  {rise@0.000ns fall@5.500ns period=11.000ns})
-  Destination:            inst_axi4_lite/s_axi_rdata_reg[10]/D
-                            (rising edge-triggered cell FDRE clocked by sys_clk  {rise@0.000ns fall@5.500ns period=11.000ns})
+Slack (MET) :             0.097ns  (arrival time - required time)
+  Source:                 inst_calculate_target_values/cooling_mult_q1_reg[29]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk  {rise@0.000ns fall@5.359ns period=10.719ns})
+  Destination:            inst_calculate_target_values/cooling_mult_q2_reg[29]/D
+                            (rising edge-triggered cell FDRE clocked by sys_clk  {rise@0.000ns fall@5.359ns period=10.719ns})
   Path Group:             sys_clk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (sys_clk rise@0.000ns - sys_clk rise@0.000ns)
-  Data Path Delay:        0.273ns  (logic 0.186ns (68.106%)  route 0.087ns (31.894%))
-  Logic Levels:           1  (LUT6=1)
+  Data Path Delay:        0.197ns  (logic 0.141ns (71.611%)  route 0.056ns (28.389%))
+  Logic Levels:           0  
   Clock Path Skew:        0.022ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    0.432ns
     Source Clock Delay      (SCD):    0.410ns
@@ -329,27 +320,25 @@ Slack (MET) :             0.132ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
                          (clock sys_clk rise edge)    0.000     0.000 r  
                                                       0.000     0.000 r  s_axi_aclk (IN)
-                         net (fo=646, unset)          0.410     0.410    inst_axi4_lite/s_axi_aclk
-    SLICE_X7Y67          FDRE                                         r  inst_axi4_lite/control_reg_reg[10]/C
+                         net (fo=654, unset)          0.410     0.410    inst_calculate_target_values/s_axi_aclk
+    SLICE_X5Y51          FDRE                                         r  inst_calculate_target_values/cooling_mult_q1_reg[29]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X7Y67          FDRE (Prop_fdre_C_Q)         0.141     0.551 r  inst_axi4_lite/control_reg_reg[10]/Q
-                         net (fo=1, routed)           0.087     0.638    inst_axi4_lite/control_reg[10]
-    SLICE_X6Y67          LUT6 (Prop_lut6_I1_O)        0.045     0.683 r  inst_axi4_lite/s_axi_rdata[10]_i_1/O
-                         net (fo=1, routed)           0.000     0.683    inst_axi4_lite/s_axi_rdata[10]_i_1_n_0
-    SLICE_X6Y67          FDRE                                         r  inst_axi4_lite/s_axi_rdata_reg[10]/D
+    SLICE_X5Y51          FDRE (Prop_fdre_C_Q)         0.141     0.551 r  inst_calculate_target_values/cooling_mult_q1_reg[29]/Q
+                         net (fo=1, routed)           0.056     0.607    inst_calculate_target_values/cooling_mult_q1[29]
+    SLICE_X5Y51          FDRE                                         r  inst_calculate_target_values/cooling_mult_q2_reg[29]/D
   -------------------------------------------------------------------    -------------------
 
                          (clock sys_clk rise edge)    0.000     0.000 r  
                                                       0.000     0.000 r  s_axi_aclk (IN)
-                         net (fo=646, unset)          0.432     0.432    inst_axi4_lite/s_axi_aclk
-    SLICE_X6Y67          FDRE                                         r  inst_axi4_lite/s_axi_rdata_reg[10]/C
+                         net (fo=654, unset)          0.432     0.432    inst_calculate_target_values/s_axi_aclk
+    SLICE_X5Y51          FDRE                                         r  inst_calculate_target_values/cooling_mult_q2_reg[29]/C
                          clock pessimism              0.000     0.432    
-    SLICE_X6Y67          FDRE (Hold_fdre_C_D)         0.120     0.552    inst_axi4_lite/s_axi_rdata_reg[10]
+    SLICE_X5Y51          FDRE (Hold_fdre_C_D)         0.078     0.510    inst_calculate_target_values/cooling_mult_q2_reg[29]
   -------------------------------------------------------------------
-                         required time                         -0.552    
-                         arrival time                           0.683    
+                         required time                         -0.510    
+                         arrival time                           0.607    
   -------------------------------------------------------------------
-                         slack                                  0.132    
+                         slack                                  0.097    
 
 
 
@@ -358,14 +347,14 @@ Slack (MET) :             0.132ns  (arrival time - required time)
 Pulse Width Checks
 --------------------------------------------------------------------------------------
 Clock Name:         sys_clk
-Waveform(ns):       { 0.000 5.500 }
-Period(ns):         11.000
+Waveform(ns):       { 0.000 5.359 }
+Period(ns):         10.719
 Sources:            { s_axi_aclk }
 
 Check Type        Corner  Lib Pin  Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location     Pin
-Min Period        n/a     FDRE/C   n/a            1.000         11.000      10.000     SLICE_X2Y55  FSM_sequential_current_state_reg[0]/C
-Low Pulse Width   Slow    FDRE/C   n/a            0.500         5.500       5.000      SLICE_X2Y55  FSM_sequential_current_state_reg[0]/C
-High Pulse Width  Slow    FDRE/C   n/a            0.500         5.500       5.000      SLICE_X2Y55  FSM_sequential_current_state_reg[0]/C
+Min Period        n/a     FDRE/C   n/a            1.000         10.719      9.719      SLICE_X1Y39  FSM_sequential_current_state_reg[0]/C
+Low Pulse Width   Slow    FDRE/C   n/a            0.500         5.360       4.860      SLICE_X1Y39  FSM_sequential_current_state_reg[0]/C
+High Pulse Width  Slow    FDRE/C   n/a            0.500         5.359       4.859      SLICE_X1Y39  FSM_sequential_current_state_reg[0]/C
 
 
 
