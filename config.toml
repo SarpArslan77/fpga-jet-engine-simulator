@@ -18,13 +18,14 @@ settling_band = 0.2
 
 [gain]
 speed_gain_coeff = 1.0
-compressor_pressure_gain = 15e-3
-combustion_heat_gain = 15.0
-mass_overflow_cooling_gain = 6.0
+compressor_pressure_gain = 0.0171
+combustion_heat_gain = 3.4645
+mass_overflow_cooling_gain = 1.3858
+combustion_base_temperature = 295.563 # [C*].
 
 [limit]
-max_rotational_speed = 110.0
-max_compressor_temperature = 1100.0
+max_rotational_speed = 110.0 #TODO Realistically find these values.
+max_compressor_temperature = 600.0
 
 [synthesis]
 synth_target_period = 11.00 # [ns].
