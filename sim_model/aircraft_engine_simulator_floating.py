@@ -68,6 +68,7 @@ class ConfigAircraftEngineSimulatorFloating:
         compressor_pressure_gain (float): Pressure gain coefficient (K_P) mapping rotational speed squared to pressure [kPa / %^2].
         combustion_heat_gain (float): Combustion thermal coefficient (K_heat) mapping fuel flow to raw heat [°C / (kg/h)].
         mass_overflow_cooling_gain (float): Airflow cooling coefficient (K_cool) mapping speed to cooling effect [°C / %].
+        combustion_base_temperature (float): Active combustion flameholding baseline offset (T_comb_base) [°C].
         max_rotational_speed (float): Maximum threshold for engine speed to avoid structural overspeed failure [%].
         max_compressor_temperature (float): Maximum threshold for engine temperature to avoid thermal meltdown [°C].
     """
@@ -89,14 +90,13 @@ class ConfigAircraftEngineSimulatorFloating:
     compressor_pressure_gain: float
     combustion_heat_gain: float
     mass_overflow_cooling_gain: float
+    combustion_base_temperature: float
 
     # ------- Engine Limits. -------
     max_rotational_speed: float
     max_compressor_temperature: float
 
 #* ======= Aircraft Engine Simulator =======
-values_type = tuple[float, float, float]
-
 class AircraftEngineSimulatorFloating:
     """
     Continuous floating-point reference simulator for a single-spool turbojet engine.
@@ -122,7 +122,7 @@ class AircraftEngineSimulatorFloating:
             None
         """
         self._cfg: ConfigAircraftEngineSimulatorFloating = config_aircraft_engine_simulator_floating
-        
+
     def _fetch_current_fuel_flow(
             self,
             k: float
@@ -141,8 +141,8 @@ class AircraftEngineSimulatorFloating:
             self,
             current_fuel_flow: float,
             current_speed: float,
-            gain_constants: tuple[float, float, float, float]
-    ) -> values_type:
+            gain_constants: tuple[float, float, float, float, float]
+    ) -> tuple[float, float, float]:
         """
         Calculates the continuous target steady-state values for all engine states.
 
@@ -152,16 +152,17 @@ class AircraftEngineSimulatorFloating:
         2. Target Compressor Pressure:
         P_target = P_amb + (K_P * (N^2))
         3. Target Exhaust Gas Temperature:
-        T_target = T_amb + (K_heat * W_f) - (K_cool * N)
+        T_target = T_amb + T_comb_base + (K_heat * W_f) - (K_cool * N)
 
         Args:
             current_fuel_flow (float): Commanded fuel flow rate (W_f) [kg/h].
             current_speed (float): Current engine rotational speed (N) [%].
-            gain_constants (tuple[float, float, float, float]): Tuple of continuous physical gains:
-                - speed_gain_coefficient (float): K_N speed gain coefficient [% / (kg/h)].
+            gain_constants (tuple[float, float, float, float, float]): Tuple of continuous physical gains:
+                - speed_gain (float): K_N speed gain coefficient [% / (kg/h)].
                 - compressor_pressure_gain (float): K_P pressure gain coefficient [kPa / %^2].
                 - combustion_heat_gain (float): K_heat combustion heat coefficient [°C / (kg/h)].
                 - mass_overflow_cooling_gain (float): K_cool airflow cooling coefficient [°C / %].
+                - combustion_base_temperature (float): T_comb_base active combustion base offset [°C].
 
         Returns:
             values_type: Tuple containing continuous target values:
@@ -170,25 +171,34 @@ class AircraftEngineSimulatorFloating:
                 - target_exhaust_gas_temperature (float): Target exhaust temperature (T_target) [°C].
         """
         # Unpacks the gain constants.
-        speed_gain_coefficient, compressor_pressure_gain,combustion_heat_gain, mass_overflow_cooling_gain = gain_constants
+        (   speed_gain,
+            compressor_pressure_gain,
+            combustion_heat_gain,
+            mass_overflow_cooling_gain,
+            combustion_base_temperature
+        ) = gain_constants
 
         # ------- Calculates target values. -------
         # Rotational Speed.
-        target_rotational_speed: float = speed_gain_coefficient * current_fuel_flow
+        target_rotational_speed: float = speed_gain * current_fuel_flow
 
         # Compressor Pressure.
         target_compressor_pressure: float = self._cfg.ambient_pressure + (compressor_pressure_gain * (current_speed)**2)
 
         # Exhaust Gas Temperature.
-        target_exhaust_gas_temperature: float = self._cfg.ambient_temperature + (combustion_heat_gain * current_fuel_flow) - (mass_overflow_cooling_gain * current_speed)
+        target_exhaust_gas_temperature: float = self._cfg.ambient_temperature + combustion_base_temperature + (combustion_heat_gain * current_fuel_flow) - (mass_overflow_cooling_gain * current_speed)
 
-        return (target_rotational_speed, target_compressor_pressure, target_exhaust_gas_temperature)
+        return (
+            target_rotational_speed,
+            target_compressor_pressure,
+            target_exhaust_gas_temperature
+        )
 
     def _calculate_derivatives(
             self,
-            current_values: values_type,
-            target_values: values_type
-    ) -> values_type:
+            current_values: tuple[float, float, float],
+            target_values: tuple[float, float, float]
+    ) -> tuple[float, float, float]:
         """
         Calculates continuous time derivatives (rates of change) using physical time constants.
 
@@ -208,8 +218,14 @@ class AircraftEngineSimulatorFloating:
                 - d_exhaust_gas_temperature (float): Exhaust gas temperature rate of change (dT/dt) [°C/s].
         """
         # Unpacks the parameters.
-        current_rotational_speed, current_compressor_pressure, current_exhaust_gas_temperature = current_values
-        target_rotational_speed, target_compressor_pressure, target_exhaust_gas_temperature = target_values
+        (   current_rotational_speed,
+            current_compressor_pressure,
+            current_exhaust_gas_temperature
+        ) = current_values
+        (   target_rotational_speed,
+            target_compressor_pressure,
+            target_exhaust_gas_temperature
+        ) = target_values
 
         # ------- Calculates the derivatives. -------
         # Rotational Speed.
@@ -221,13 +237,17 @@ class AircraftEngineSimulatorFloating:
         # Exhaust Gas Temperature.
         d_exhaust_gas_temperature: float = 1 / (self._cfg.thermal_time_const) * (target_exhaust_gas_temperature - current_exhaust_gas_temperature)
 
-        return (d_rotational_speed, d_compressor_pressure, d_exhaust_gas_temperature)
+        return (
+            d_rotational_speed,
+            d_compressor_pressure,
+            d_exhaust_gas_temperature
+        )
 
     def _calculate_next_step(
             self,
-            current_values: values_type,
-            derivative_values: values_type
-    ) -> values_type:
+            current_values: tuple[float, float, float],
+            derivative_values: tuple[float, float, float]
+    ) -> tuple[float, float, float]:
         """
         Computes future state values for the subsequent simulation step using forward Euler integration.
 
@@ -247,8 +267,14 @@ class AircraftEngineSimulatorFloating:
                 - next_exhaust_gas_temperature (float): Integrated exhaust gas temperature (T[k+1]) [°C].
         """
         # Unpacks the parameters.
-        current_rotational_speed, current_compressor_pressure, current_exhaust_gas_temperature = current_values
-        d_rotational_speed, d_compressor_pressure, d_exhaust_gas_temperature = derivative_values
+        (   current_rotational_speed,
+            current_compressor_pressure,
+            current_exhaust_gas_temperature
+        ) = current_values
+        (   d_rotational_speed,
+            d_compressor_pressure,
+            d_exhaust_gas_temperature
+        ) = derivative_values
 
         # Uses the Euler equation to compute the values for the next step.
         next_rotational_speed: float = current_rotational_speed + (d_rotational_speed * self._cfg.simulation_step)
@@ -257,12 +283,22 @@ class AircraftEngineSimulatorFloating:
 
         next_exhaust_gas_temperature: float = current_exhaust_gas_temperature + (d_exhaust_gas_temperature * self._cfg.simulation_step)
 
-        return (next_rotational_speed, next_compressor_pressure, next_exhaust_gas_temperature)
+        return (
+            next_rotational_speed,
+            next_compressor_pressure,
+            next_exhaust_gas_temperature
+        )
 
     def run_simulation(
             self,
             initial_conditions: tuple[float, float, float]
-    ) -> tuple[NDArray[float64], NDArray[float64], NDArray[float64], NDArray[float64], NDArray[float64]]:
+    ) -> tuple[
+            NDArray[float64],
+            NDArray[float64],
+            NDArray[float64],
+            NDArray[float64],
+            NDArray[float64]
+        ]:
         """
         Executes the continuous floating-point simulation across the full scheduled duration.
 
@@ -337,6 +373,7 @@ class AircraftEngineSimulatorFloating:
         compressor_pressure_gain: float = self._cfg.compressor_pressure_gain
         combustion_heat_gain: float = self._cfg.combustion_heat_gain
         mass_overflow_cooling_gain: float = self._cfg.mass_overflow_cooling_gain
+        combustion_base_temperature: float = self._cfg.combustion_base_temperature
 
         for i in range(total_steps):
             # Calculates the current physical simulation time.
@@ -353,7 +390,7 @@ class AircraftEngineSimulatorFloating:
                 compressor_pressure_gain = 0.0
                 combustion_heat_gain = 0.0
                 mass_overflow_cooling_gain = 0.0
-                
+                combustion_base_temperature = 0.0
             else:
                 # Fetches the inputs.
                 current_fuel_flow = self._fetch_current_fuel_flow(k = k)
@@ -369,21 +406,39 @@ class AircraftEngineSimulatorFloating:
             target_speed, target_pressure, target_temperature = self._calculate_target_values(
                 current_fuel_flow = current_fuel_flow,
                 current_speed = current_speed,
-                gain_constants = (speed_gain_coeff, compressor_pressure_gain, combustion_heat_gain, mass_overflow_cooling_gain)
+                gain_constants = (
+                    speed_gain_coeff,
+                    compressor_pressure_gain,
+                    combustion_heat_gain,
+                    mass_overflow_cooling_gain,
+                    combustion_base_temperature
+                )
             )
 
             # Calculates the derivatives.
-            current_values: values_type = (current_speed, current_pressure, current_temperature)
+            current_values: tuple[float, float, float] = (
+                current_speed,
+                current_pressure,
+                current_temperature
+            )
 
             d_speed, d_pressure, d_temperature = self._calculate_derivatives(
                 current_values = current_values,
-                target_values = (target_speed, target_pressure, target_temperature)
+                target_values = (
+                    target_speed,
+                    target_pressure,
+                    target_temperature
+                )
             )
 
             # Calculates the next step values.
             next_speed, next_pressure, next_temperature = self._calculate_next_step(
                 current_values = current_values,
-                derivative_values = (d_speed, d_pressure, d_temperature)
+                derivative_values = (
+                    d_speed,
+                    d_pressure,
+                    d_temperature
+                )
             )
 
             # ------- Controls the next values. -------
@@ -409,5 +464,9 @@ class AircraftEngineSimulatorFloating:
         fuel_flow_history[total_steps] = last_fuel_flow
 
         return (
-            fuel_flow_history, speed_history, pressure_history, temperature_history, time_history
+            fuel_flow_history,
+            speed_history,
+            pressure_history,
+            temperature_history,
+            time_history
         )

@@ -233,8 +233,9 @@ class ExecutableLocater:
             Path("/opt/homebrew")
         ]
 
+        #? Callable: Describes what a function takes as arguments and what it returns.
         # List of all search functions, executed one-by-one in strict priority order.
-        search_operations: list[Callable[[], Path | None]] = [ #TODO AC
+        search_operations: list[Callable[[], Path | None]] = [
             lambda: self._search_in_system_path(system_cmds = "iverilog"),
             lambda: self._search_in_system_environment(
                 environment_variable_name = "IVERILOG_HOME",

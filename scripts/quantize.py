@@ -1,7 +1,10 @@
 
 #* sim_model/quantize_floats.py
 
-def quantize_floats(
+#TODO possibly add a class
+#TODO improve these functions and make them a bit more generalisable f.e. also for arrays etc.
+
+def quantize_float(
         val: float,
         int_bit_width: int,
         fractional_bit_width: int,
@@ -60,3 +63,10 @@ def quantize_floats(
     saturated_val: int = max(min_int, min(max_int, rounded_val))
 
     return saturated_val
+
+def dequantize_int(
+        val: int,
+        fractional_bit_width: int
+) -> float:
+    #TODO AD
+    return float(val / 2**(fractional_bit_width))

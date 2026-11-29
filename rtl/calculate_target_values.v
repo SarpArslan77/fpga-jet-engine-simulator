@@ -27,6 +27,7 @@ module calculate_target_values #(
     input wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] compressor_pressure_gain,
     input wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] combustion_heat_gain,
     input wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] mass_overflow_cooling_gain,
+    input wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] combustion_base_temperature,
 
     // ------- Outputs. -------
     output wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] target_rotational_speed,
@@ -74,7 +75,7 @@ module calculate_target_values #(
     wire signed [MULTIPLICATION_BIT_WIDTH-1:0] cooling_mult_shifted = (cooling_mult_q2 >>> FRACTIONAL_BIT_WIDTH);
     wire signed [TOTAL_BIT_WIDTH-1:0] cooling_mult_q32 = cooling_mult_shifted[TOTAL_BIT_WIDTH-1:0];
 
-    assign target_exhaust_gas_temperature = (AMBIENT_TEMPERATURE + heat_mult_q32 - cooling_mult_q32);
+    assign target_exhaust_gas_temperature = (AMBIENT_TEMPERATURE + combustion_base_temperature + heat_mult_q32 - cooling_mult_q32);
 
     // Sinks discarded upper 32 bits of 64-bit intermediate products.
     wire _unused_targets = &{1'b0,

@@ -1,26 +1,42 @@
 
 #* pyproject.toml
 
-[tool.mypy] #TODO AC
+#? Configuration section for the MyPy static type checker.
+[tool.mypy]
+
+#? Specifies the Python version used for type checking.
 python_version = "3.12"
+#? Warns when a function returns a value of type Any.
 warn_return_any = true
+#? Warns about unused or invalid MyPy configuration options.
 warn_unused_configs = true
+#? Requires all function definitions to have type annotations.
 disallow_untyped_defs = true
+#? Requires all function parameters and return types to be annotated.
 disallow_incomplete_defs = true
+#? Checks function bodies even if their arguments lack type annotations.
 check_untyped_defs = true
+#? Prevents implicit conversion of None to Optional types.
 no_implicit_optional = true
+#? Warns about unnecessary type casts.
 warn_redundant_casts = true
+#? Warns about type-ignore comments that are no longer necessary.
 warn_unused_ignores = true
+#? Enables MyPy's strict mode (activates multiple strict type checks).
 strict = true
+#? Uses explicit package roots instead of inferring them from the working directory.
 explicit_package_bases = true
 
-# Ignores missing stubs for third-party libs lacking type hints.
+#? Defines special MyPy settings for selected third-party modules.
 [[tool.mypy.overrides]]
+
+#? Lists modules or module patterns to which these settings apply.
 module = [
     "cocotb.*",
     "cocotbext.*",
     "matplotlib.*",
     "pandas",
-    "pandas."
+    "pandas.*"
 ]
+#? Suppresses errors when imported modules do not provide type information (stubs).
 ignore_missing_imports = true
