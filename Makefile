@@ -1,7 +1,14 @@
 #* ======= Aircraft Engine HIL Digital Twin =======
 
-# Toolchain Configuration.
-PYTHON ?= python
+# Auto-detects virtual environment Python across Windows and Linux/macOS.
+ifeq ($(OS),Windows_NT)
+	VENV_PY := $(subst /,\,$(wildcard .venv/Scripts/python.exe))
+else
+	VENV_PY := $(wildcard .venv/bin/python)
+endif
+
+# If .venv exists, use it; otherwise fallback to system python.
+PYTHON ?= $(if $(VENV_PY),$(VENV_PY),python)
 
 # Synthesis & Frequency Timing Parameters [ns].
 TARGET_PERIOD ?=
@@ -34,6 +41,9 @@ endif
 
 lint: ## Runs Ruff and Verible linters.
 	$(PYTHON) main.py --lint
+
+calibrate: ## Runs empirical SR-30 system identification and parameter fitting.
+	$(PYTHON) main.py --calibrate
 
 clean: ## Removes transient simulation builds, Vivado logs and test artifacts.
 	@echo Cleaning transient build and verification artifacts...
