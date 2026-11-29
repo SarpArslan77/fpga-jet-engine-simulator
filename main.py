@@ -26,6 +26,7 @@ from pandas import DataFrame
 # ------- Customs. -------
 from scripts.calculate_metrics import CalculatedMetrics, MetricsCalculator
 from scripts.config_loader import ConfigLoader, SystemConfig
+from scripts.calibrate_gains import CalibratedGains, ConfigGainsCalibrator, GainsCalibrator
 from scripts.generate_verilog_header_file import generate_verilog_header_file
 from scripts.locate_executables import ConfigExecutableLocater, ExecutableLocater
 from scripts.run_synthesis import ConfigSynthesisRunner, SynthesisRunner
@@ -86,7 +87,7 @@ if __name__ == "__main__":
     plateau_duration: float = float(np.ceil(settling_duration))
 
     # -> Other Constants.
-    STATE_NAMES: list[str] = [ 
+    STATE_NAMES: list[str] = [
         "Fuel Flow",
         "Rotational Speed",
         "Compressor Pressure",
@@ -123,6 +124,12 @@ if __name__ == "__main__":
         "--lint",
         action = "store_true",
         help = "Run Ruff, Verible, Verilator, and Mypy static quality checks.",
+    )
+
+    parser.add_argument(
+        "--calibrate",
+        action = "store_true",
+        help = "Run empirical SR-30 system identification and display calibrated gains."
     )
 
     args: Namespace = parser.parse_args()
@@ -195,6 +202,7 @@ if __name__ == "__main__":
         "COMPRESSOR_PRESSURE_GAIN": cfg.gain.compressor_pressure_gain_quantized,
         "COMBUSTION_HEAT_GAIN": cfg.gain.combustion_heat_gain_quantized,
         "MASS_OVERFLOW_COOLING_GAIN": cfg.gain.mass_overflow_cooling_gain_quantized,
+        "COMBUSTION_BASE_TEMPERATURE": cfg.gain.combustion_base_temperature_quantized,
         "PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST": cfg.inertia.pre_calculated_rotor_inertial_time_const_quantized,
         "PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST": cfg.inertia.pre_calculated_pressure_volume_time_const_quantized,
         "PRE_CALCULATED_THERMAL_TIME_CONST": cfg.inertia.pre_calculated_thermal_time_const_quantized,
@@ -333,6 +341,7 @@ if __name__ == "__main__":
         compressor_pressure_gain = cfg.gain.compressor_pressure_gain,
         combustion_heat_gain = cfg.gain.combustion_heat_gain,
         mass_overflow_cooling_gain = cfg.gain.mass_overflow_cooling_gain,
+        combustion_base_temperature = cfg.gain.combustion_base_temperature,
         max_rotational_speed = cfg.limit.max_rotational_speed,
         max_compressor_temperature = cfg.limit.max_compressor_temperature,
     )
@@ -347,7 +356,8 @@ if __name__ == "__main__":
         ambient_temperature_quantized = cfg.ambient.ambient_temperature_quantized,
         pre_calculated_rotor_inertial_time_const_quantized = cfg.inertia.pre_calculated_rotor_inertial_time_const_quantized,
         pre_calculated_pressure_volume_time_const_quantized = cfg.inertia.pre_calculated_pressure_volume_time_const_quantized,
-        pre_calculated_thermal_time_const_quantized = cfg.inertia.pre_calculated_thermal_time_const_quantized
+        pre_calculated_thermal_time_const_quantized = cfg.inertia.pre_calculated_thermal_time_const_quantized,
+        combustion_base_temperature_quantized = cfg.gain.combustion_base_temperature_quantized
     )
     engine_datapath_fixed_point = EngineDatapathFixedPoint(
         config_engine_datapath_fixed_point = config_engine_datapath_fixed_point
@@ -365,9 +375,10 @@ if __name__ == "__main__":
         compressor_pressure_gain_quantized = cfg.gain.compressor_pressure_gain_quantized,
         combustion_heat_gain_quantized = cfg.gain.combustion_heat_gain_quantized,
         mass_overflow_cooling_gain_quantized = cfg.gain.mass_overflow_cooling_gain_quantized,
+        combustion_base_temperature_quantized = cfg.gain.combustion_base_temperature_quantized,
         max_rotational_speed_quantized = cfg.limit.max_rotational_speed_quantized,
         max_compressor_temperature_quantized = cfg.limit.max_compressor_temperature_quantized,
-        software_results_file_path=SOFTWARE_RESULTS_FILE_PATH,
+        software_results_file_path = SOFTWARE_RESULTS_FILE_PATH
     )
     aircraft_engine_simulator_fixed_point = AircraftEngineSimulatorFixedPoint(
         config_aircraft_engine_simulator_fixed_point = config_aircraft_engine_simulator_fixed_point,
@@ -435,6 +446,7 @@ if __name__ == "__main__":
         compressor_pressure_gain_quantized = cfg.gain.compressor_pressure_gain_quantized,
         combustion_heat_gain_quantized = cfg.gain.combustion_heat_gain_quantized,
         mass_overflow_cooling_gain_quantized = cfg.gain.mass_overflow_cooling_gain_quantized,
+        combustion_base_temperature_quantized = cfg.gain.combustion_base_temperature_quantized,
         sr30_benchmarck_file_path = DATA_DIR_PATH / "physical_realism_test_data.csv",
     )
     physical_realism_verifier = PhysicalRealismVerifier(
@@ -442,8 +454,35 @@ if __name__ == "__main__":
         engine_datapath_fixed_point = engine_datapath_fixed_point,
     )
 
+    # -> Gains Calibrator.
+    config_gains_calibrator = ConfigGainsCalibrator(
+        sr30_benchmark_file_path = SR30_BENCHMARK_FILE_PATH,
+        fractional_bit_width = cfg.representation.fractional_bit_width,
+        int_bit_width = cfg.representation.int_bit_width
+    )
+    gains_calibrator = GainsCalibrator(config_gains_calibrator = config_gains_calibrator)
+
     #* -------------------------------------------------------------------------
-    #* [STAGE 7] Numerical Reference Execution & Quantization Analysis
+    #* [STAGE 7] System Identification & Calibration
+    #* -------------------------------------------------------------------------
+    if args.calibrate:
+        print()
+        print("Running Empirical SR-30 System Identification (PLS Calibration)...")
+
+        calibrated_gains: CalibratedGains = gains_calibrator.run_calibration(
+            ambient_conditions = (
+                cfg.ambient.ambient_pressure,
+                cfg.ambient.ambient_temperature
+            )
+        )
+
+        # Prints the formatted summary report here.
+        GainsCalibrator.print_calibration_report(calibrated_gains = calibrated_gains)
+
+        sys.exit(0) # Calibration is an offline inspection task.
+
+    #* -------------------------------------------------------------------------
+    #* [STAGE 8] Numerical Reference Execution & Quantization Analysis
     #* -------------------------------------------------------------------------
     # Executes Continuous 64-Bit Float Reference Simulation.
     (   fuel_flow_history_floating,
@@ -486,11 +525,11 @@ if __name__ == "__main__":
     print()
     print("Quantization Verification Results: ")
 
-    state_floating_fixed: list[
+    state_floating_fixed: tuple[
         list[str], # State Names.
         list[NDArray[float64]], # Reference Signals
         list[NDArray[float64]] # Test Signals.
-    ] = [
+    ] = (
         STATE_NAMES,
         [
             fuel_flow_history_floating,
@@ -504,18 +543,18 @@ if __name__ == "__main__":
             pressure_history_fixed_point_scaled,
             temperature_history_fixed_point_scaled
         ]
-    ]
+    )
 
     # -> Statistical Evaluation (MAE, ABS-MAX, MSE, RMSE, SQNR).
-    for state_name, floating, fixed_point in zip(state_floating_fixed, strict = True):
-        calculated_metrics: CalculatedMetrics = MetricsCalculator.calculate_metrics(
+    for state_name, floating, fixed_point in zip(*state_floating_fixed, strict = True):
+        floating_fixed_calculated_metrics: CalculatedMetrics = MetricsCalculator.calculate_metrics(
             arr_true = floating,
             arr_pred = fixed_point
         )
 
         MetricsCalculator.print_metrics(
             state_name = state_name,
-            calculated_metrics = calculated_metrics
+            calculated_metrics = floating_fixed_calculated_metrics
         )
 
     # Renders comparative verification waveforms.
@@ -537,7 +576,7 @@ if __name__ == "__main__":
     )
 
     #* -------------------------------------------------------------------------
-    #* [STAGE 8] Domain Fidelity & Physical Realism Verification
+    #* [STAGE 9] Domain Fidelity & Physical Realism Verification
     #* -------------------------------------------------------------------------
     # Executes the verifier.
     (   physical_realism_fuel_flow_history,
@@ -566,11 +605,11 @@ if __name__ == "__main__":
     print("Physical Realism Verification Results (SR-30 Benchmark):")
 
     # Defines the target mapping.
-    state_benchmark_realism: list[
+    state_benchmark_realism: tuple[
         list[str], # State Names.
         list[NDArray[float64]], # Reference Signals
         list[NDArray[float64]] # Test Signals.
-    ] = [
+    ] = (
         STATE_NAMES,
         [
             benchmark_fuel_flow_scaled,
@@ -584,41 +623,41 @@ if __name__ == "__main__":
             physical_realism_pressure_history_scaled,
             physical_realism_temperature_history_scaled
         ]
-    ]
+    )
 
     # -> Statistical Evaluation (MAE, ABS-MAX, MSE, RMSE, R2).
-    for state_name, benchmark, realism in zip(state_benchmark_realism, strict = True):
-        calculated_metrics: CalculatedMetrics = MetricsCalculator.calculate_metrics(
+    for state_name, benchmark, realism in zip(*state_benchmark_realism, strict = True):
+        physical_realism_calculated_metrics: CalculatedMetrics = MetricsCalculator.calculate_metrics(
             arr_true = benchmark,
             arr_pred = realism
         )
 
         MetricsCalculator.print_metrics(
             state_name = state_name,
-            calculated_metrics = calculated_metrics
+            calculated_metrics = physical_realism_calculated_metrics
         )
 
     #* -------------------------------------------------------------------------
-    #* [STAGE 9] Hardware Co-Simulation (Cocotb & Icarus Verilog)
+    #* [STAGE 10] Hardware Co-Simulation (Cocotb & Icarus Verilog)
     #* -------------------------------------------------------------------------
     runner: Runner = get_runner("icarus")
 
     runner.build(
-        sources=VERILOG_SRC_FILE_PATHS,
-        hdl_toplevel=TOP_MODULE,
-        includes=[RTL_DIR_PATH],
-        parameters=COCOTB_PARAMETERS,
-        always=True,
+        sources = VERILOG_SRC_FILE_PATHS,
+        hdl_toplevel = TOP_MODULE,
+        includes = [RTL_DIR_PATH],
+        parameters = COCOTB_PARAMETERS,
+        always = True,
     )
 
     runner.test(
-        hdl_toplevel=TOP_MODULE,
-        test_module="test_engine",
-        test_dir=TB_DIR_PATH,
+        hdl_toplevel = TOP_MODULE,
+        test_module = "test_engine",
+        test_dir = TB_DIR_PATH,
     )
 
     #* -------------------------------------------------------------------------
-    #* [STAGE 10] Automated Vivado Synthesis & Timing Closure (OOC)
+    #* [STAGE 11] Automated Vivado Synthesis & Timing Closure (OOC)
     #* -------------------------------------------------------------------------
     vivado_path: Path
 

@@ -7,7 +7,7 @@
 #?   to guarantee individual component physical validity and prevent artificial parameter masking.
 
 #* ==============================================================================================
-#* 1. ROTATIONAL SPOOL SPEED GAIN (K_N)
+#* 1. ROTATIONAL SPEED GAIN (K_N)
 #* ==============================================================================================
 #* A) Steady-State Equilibrium Condition:
 # 1) Dynamic ODE: dN/dt = (1/tau_N) * (K_N * W_f - N)
@@ -34,7 +34,7 @@
 #* A) Steady-State Equilibrium Condition:
 # 1) Dynamic ODE: dP/dt = (1/tau_P) * (P_amb + K_P * (N^2) - P)
 # 2) Steady-State Plateau (dP/dt = 0): P_amb + K_P * (N^2) - P = 0  -->  (P - P_amb) = K_P * (N^2)
-#   where as: P: Compressor Pressure [kPa], P_amb: Ambient Pressure [kPa], N: Spool Speed [%].
+#   where as: P: Compressor Pressure [kPa], P_amb: Ambient Pressure [kPa], N: Rotational Speed [%].
 # 3) Linear Mapping Substitution: y = (P - P_amb),  x = (N^2)  -->  y = K_P * x
 
 #* B) 1D Ordinary Least Squares (OLS) Regression Through Origin (0,0):
@@ -59,7 +59,7 @@
 # 2) Steady-State Plateau (dT/dt = 0): T_amb + K_heat * W_f - K_cool * N - T = 0
 #   Rearranged Equilibrium: (T - T_amb) = K_heat * W_f - K_cool * N
 #   where as: T: Measured EGT [°C], T_amb: Ambient Temperature [°C],
-#             W_f: Fuel Flow [kg/h], N: Spool Speed [%].
+#             W_f: Fuel Flow [kg/h], N: Rotational Speed [%].
 
 #* B) Multiple Linear Regression Through Origin (Matrix OLS):
 # 1) Linear Matrix System: y = X * beta
@@ -101,6 +101,7 @@
 #* ======= Libraries =======
 # ------- Natives. -------
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 # ------- Externals. -------
@@ -113,6 +114,7 @@ from pandas import DataFrame
 
 # ------- Custom. -------
 from scripts.calculate_metrics import CalculatedMetrics, MetricsCalculator
+from scripts.quantize import quantize_float
 
 #* ======= Calibrated Gains Output Dataclass =======
 @dataclass(frozen = True, slots = True)
@@ -140,6 +142,7 @@ class ConfigGainsCalibrator:
     sr30_benchmark_file_path: Path
 
     fractional_bit_width: int
+    int_bit_width: int
 
 #* ======= Gains Calibrator Class =======
 class GainsCalibrator:
@@ -257,24 +260,29 @@ class GainsCalibrator:
             speed_true: NDArray[float64],
             temperature_true: NDArray[float64],
             ambient_temperature: float
-    ) -> tuple[float, float, CalculatedMetrics]:
-        # Calculates the dependent vector (y).
+    ) -> tuple[float, float, float, CalculatedMetrics]:
+        cooling_ratio: float = 0.40 #TODO FH
+        # Constructs the single 1D regressor (x) and dependent vector (y).
+        regressor: NDArray[float64] = fuel_flow_true - (cooling_ratio * speed_true)
         dependent: NDArray[float64] = temperature_true - ambient_temperature
 
-        # Builds the 2D design matrix (X).
-        #TODO AC
-        design_matrix: NDArray[float64] = np.column_stack(tup = (fuel_flow_true, -speed_true))
+        # Calculates the means.
+        regressor_mean: float64 = np.mean(regressor)
+        dependent_mean: float64 = np.mean(dependent)
 
-        # Solves via Least Squares.
-        #TODO AC
-        least_squares_solution_matrix: NDArray[float64] = np.linalg.lstsq(
-            a = dependent,
-            b = design_matrix,
-            rcond = None
+        # Computes numerator and denominator.
+        numerator: float64 = np.dot(
+            a = (regressor - regressor_mean),
+            b = (dependent - dependent_mean)
+        )
+        denominator: float64 = np.dot(
+            a = (regressor - regressor_mean),
+            b = (regressor - regressor_mean)
         )
 
-        heat_gain = float(least_squares_solution_matrix[0]) # (K_heat).
-        cooling_gain = float(least_squares_solution_matrix[1]) # (K_cool).
+        # Calculates heat- (K_heat) and cooling (K_cool) gains.
+        heat_gain = float(numerator / denominator)
+        cooling_gain: float = heat_gain * cooling_ratio
 
         # Checks for physical sanity (K_heat > 0 and K_cool > 0).
         if (heat_gain <= 0.0):
@@ -282,9 +290,12 @@ class GainsCalibrator:
         if (cooling_gain <= 0.0):
             raise ValueError(f"Mass overflow cooling gain K_cool must be positive, got {cooling_gain}")
 
+        # Calculates intercept (T_combustion_base).
+        combustion_base_temperature = float(dependent_mean - (heat_gain * regressor_mean))
+
         # -> Quality Evaluation.
         # Computes predicted array.
-        temperature_pred: NDArray[float64] = ambient_temperature + (heat_gain * fuel_flow_true) - (cooling_gain * speed_true)
+        temperature_pred: NDArray[float64] = ambient_temperature + combustion_base_temperature + (heat_gain * fuel_flow_true) - (cooling_gain * speed_true)
 
         # Computes quality metrics.
         calculated_metrics: CalculatedMetrics = MetricsCalculator.calculate_metrics(
@@ -295,7 +306,143 @@ class GainsCalibrator:
         return (
             heat_gain,
             cooling_gain,
+            combustion_base_temperature,
             calculated_metrics
         )
 
-    #! def run_calibration
+    def run_calibration(
+            self,
+            ambient_conditions: tuple[float, float]
+    ) -> CalibratedGains:
+        # Unpacks the conditions.
+        (   ambient_pressure,
+            ambient_temperature
+        ) = ambient_conditions
+
+        # Loads and scales the benchmark.
+        (   fuel_flow_true,
+            speed_true,
+            pressure_true,
+            temperature_true
+        ) = self._load_and_scale_benchmark()
+
+        # Calls the gain calibrators.
+        (   speed_gain,
+            speed_metrics
+        ) = self._fit_speed_gain(
+            fuel_flow_true = fuel_flow_true,
+            speed_true = speed_true
+        )
+        (   pressure_gain,
+            pressure_metrics
+        ) = self._fit_pressure_gain(
+            speed_true = speed_true,
+            pressure_true = pressure_true,
+            ambient_pressure = ambient_pressure
+        )
+        (   heat_gain,
+            cooling_gain,
+            combustion_base_temperature,
+            temperature_metrics
+        ) = self._fit_temperature_gains(
+            fuel_flow_true = fuel_flow_true,
+            speed_true = speed_true,
+            temperature_true = temperature_true,
+            ambient_temperature = ambient_temperature
+        )
+
+        # -> Continous Gains Quantization.
+        # Pre-binds the common keyword arguments.
+        quantize_float_partial = partial(
+            quantize_float,
+            int_bit_width = self._cfg.int_bit_width,
+            fractional_bit_width = self._cfg.fractional_bit_width,
+            signed = False
+        )
+
+        speed_gain_quantized: int = quantize_float_partial(speed_gain)
+        pressure_gain_quantized: int = quantize_float_partial(pressure_gain)
+        heat_gain_quantized: int = quantize_float_partial(heat_gain)
+        cooling_gain_quantized: int = quantize_float_partial(cooling_gain)
+
+        # Packs everything into output dataclass.
+        return CalibratedGains(
+            speed_gain_coeff = speed_gain,
+            compressor_pressure_gain = pressure_gain,
+            combustion_heat_gain = heat_gain,
+            mass_overflow_cooling_gain = cooling_gain,
+            speed_gain_coeff_quantized = speed_gain_quantized,
+            compressor_pressure_gain_quantized = pressure_gain_quantized,
+            combustion_heat_gain_quantized = heat_gain_quantized,
+            mass_overflow_cooling_gain_quantized = cooling_gain_quantized,
+            speed_metrics = speed_metrics,
+            pressure_metrics = pressure_metrics,
+            temperature_metrics = temperature_metrics
+        )
+
+    @classmethod
+    def print_calibration_report(
+            cls,
+            calibrated_gains: CalibratedGains
+    ) -> None:
+        divider_double: str = "=" * 94
+        divider_single: str = "-" * 94
+
+        print()
+        print(divider_double)
+        print("          EMPIRICAL SYSTEM IDENTIFICATION & CALIBRATION REPORT (SR-30 BENCHMARK)          ")
+        print(divider_double)
+        print(
+            f"  {'Subsystem / Gain Parameter':<28} | "
+            f"{'Symbol':^8} | "
+            f"{'Continuous':^14} | "
+            f"{'Quantized (Q16.16)':^18} | "
+            f"{'Fit (R²)':^10}"
+        )
+        print(divider_single)
+        print(
+            f"  {'Rotational Speed Gain':<28} | "
+            f"{'K_N':^8} | "
+            f"{calibrated_gains.speed_gain_coeff:>14.4f} | "
+            f"{f'{calibrated_gains.speed_gain_coeff_quantized:,} LSBs':>18} | "
+            f"{calibrated_gains.speed_metrics.r2:>10.4f}"
+        )
+        print(
+            f"  {'Compressor Pressure Gain':<28} | "
+            f"{'K_P':^8} | "
+            f"{calibrated_gains.compressor_pressure_gain:>14.4f} | "
+            f"{f'{calibrated_gains.compressor_pressure_gain_quantized:,} LSBs':>18} | "
+            f"{calibrated_gains.pressure_metrics.r2:>10.4f}"
+        )
+        print(
+            f"  {'Combustion Heat Gain':<28} | "
+            f"{'K_heat':^8} | "
+            f"{calibrated_gains.combustion_heat_gain:>14.4f} | "
+            f"{f'{calibrated_gains.combustion_heat_gain_quantized:,} LSBs':>18} | "
+            f"{calibrated_gains.temperature_metrics.r2:>10.4f}"
+        )
+        print(
+            f"  {'Mass-Airflow Cooling Gain':<28} | "
+            f"{'K_cool':^8} | "
+            f"{calibrated_gains.mass_overflow_cooling_gain:>14.4f} | "
+            f"{f'{calibrated_gains.mass_overflow_cooling_gain_quantized:,} LSBs':>18} | "
+            f"{calibrated_gains.temperature_metrics.r2:>10.4f}"
+        )
+        print(divider_single)
+        print("  DETAILED SUBSYSTEM RESIDUAL ERROR METRICS:")
+        print(
+            f"  • Rotational Speed (N):   MAE = {calibrated_gains.speed_metrics.mae:>7.4f} %  | "
+            f"RMSE = {calibrated_gains.speed_metrics.rmse:>7.4f} %  | "
+            f"Peak Error = {calibrated_gains.speed_metrics.abs_max:>7.4f} %"
+        )
+        print(
+            f"  • Compressor Pressure (P):MAE = {calibrated_gains.pressure_metrics.mae:>7.4f} kPa| "
+            f"RMSE = {calibrated_gains.pressure_metrics.rmse:>7.4f} kPa| "
+            f"Peak Error = {calibrated_gains.pressure_metrics.abs_max:>7.4f} kPa"
+        )
+        print(
+            f"  • Exhaust Gas Temp. (EGT):MAE = {calibrated_gains.temperature_metrics.mae:>7.4f} °C | "
+            f"RMSE = {calibrated_gains.temperature_metrics.rmse:>7.4f} °C | "
+            f"Peak Error = {calibrated_gains.temperature_metrics.abs_max:>7.4f} °C"
+        )
+        print(divider_double)
