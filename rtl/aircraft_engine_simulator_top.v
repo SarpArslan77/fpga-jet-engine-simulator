@@ -23,9 +23,10 @@ module aircraft_engine_simulator_top #(
 
     // -> Gains.
     parameter signed [31:0] SPEED_GAIN_COEFF = `SPEED_GAIN_COEFF, // 1.0.
-    parameter signed [31:0] COMPRESSOR_PRESSURE_GAIN = `COMPRESSOR_PRESSURE_GAIN, // 0.015.
-    parameter signed [31:0] COMBUSTION_HEAT_GAIN = `COMBUSTION_HEAT_GAIN, // 15.0.
-    parameter signed [31:0] MASS_OVERFLOW_COOLING_GAIN = `MASS_OVERFLOW_COOLING_GAIN, // 6.0.
+    parameter signed [31:0] COMPRESSOR_PRESSURE_GAIN = `COMPRESSOR_PRESSURE_GAIN,
+    parameter signed [31:0] COMBUSTION_HEAT_GAIN = `COMBUSTION_HEAT_GAIN,
+    parameter signed [31:0] MASS_OVERFLOW_COOLING_GAIN = `MASS_OVERFLOW_COOLING_GAIN,
+    parameter signed [31:0] COMBUSTION_BASE_TEMPERATURE = `COMBUSTION_BASE_TEMPERATURE,
 
     // -> Time Constants (Inertia).
     parameter signed [31:0] PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST = `PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST, // 1.5s.
@@ -119,6 +120,7 @@ module aircraft_engine_simulator_top #(
     reg signed [TOTAL_BIT_WIDTH-1:0] compressor_pressure_gain_r;
     reg signed [TOTAL_BIT_WIDTH-1:0] combustion_heat_gain_r;
     reg signed [TOTAL_BIT_WIDTH-1:0] mass_overflow_cooling_gain_r;
+    reg signed [TOTAL_BIT_WIDTH-1:0] combustion_base_temperature_r;
 
     // ------- Wires. -------
     // -> CP.
@@ -261,6 +263,7 @@ module aircraft_engine_simulator_top #(
         .compressor_pressure_gain(compressor_pressure_gain_r),
         .combustion_heat_gain(combustion_heat_gain_r),
         .mass_overflow_cooling_gain(mass_overflow_cooling_gain_r),
+        .combustion_base_temperature(combustion_base_temperature_r),
 
         // Outputs.
         // Target States.
@@ -347,6 +350,7 @@ module aircraft_engine_simulator_top #(
             compressor_pressure_gain_r <= 0;
             combustion_heat_gain_r <= 0;
             mass_overflow_cooling_gain_r <= 0;
+            combustion_base_temperature_r <= 0;
         end
         else if (clk_en_1ms) begin
             // Updates the currents to nexts.
@@ -371,6 +375,7 @@ module aircraft_engine_simulator_top #(
                     compressor_pressure_gain_r <= COMPRESSOR_PRESSURE_GAIN;
                     combustion_heat_gain_r <= COMBUSTION_HEAT_GAIN;
                     mass_overflow_cooling_gain_r <= fault_compressor_stall ? 0 : MASS_OVERFLOW_COOLING_GAIN;
+                    combustion_base_temperature_r <= COMBUSTION_BASE_TEMPERATURE;
 
                     if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > MAX_COMPRESSOR_TEMPERATURE)) is_engine_broken_r <= 1;
                 end
@@ -383,6 +388,7 @@ module aircraft_engine_simulator_top #(
                     compressor_pressure_gain_r <= 0;
                     combustion_heat_gain_r <= 0;
                     mass_overflow_cooling_gain_r <= 0;
+                    combustion_base_temperature_r <= 0;
                 end
 
                 STATE_SHUTDOWN: begin
