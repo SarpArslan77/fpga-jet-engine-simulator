@@ -42,7 +42,7 @@ The engine core is partitioned into three discrete pipelined processing stages c
 ![Calculate Next Steps Architecture](assets/calculate_next_steps.svg)
 
 * **Two's-Complement Overflow Protection:** Detects positive sign-wrap conditions:
-  $$\text{Overflow} = \sim X_{\text{curr}}[31] \;\&\; \sim dX[31] \;\&\; X_{\text{calc}}[31]$$
+  $$\text{Overflow} = \sim X_{\text{curr}}[31] \;\land\; \sim dX[31] \;\land\; X_{\text{calc}}[31]$$
   If detected, saturates the signal to `0x7FFF_FFFF` to prevent negative arithmetic wrap-around.
 * **Physical Boundary Clamps:**
   * Spool speed lower bound: $\max(0, N)$

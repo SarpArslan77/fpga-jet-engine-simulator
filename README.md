@@ -93,9 +93,17 @@ Raw Vivado implementation reports: `build_synth/utilization.rpt` and `build_synt
 
 ```text
 .
-├── .github/workflows/                            # CI/CD pipelines (Cocotb, Ruff, Verible, Verilator, Mypy, Lychee)
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   └── issue_template.md                     # Standardized task & safety issue template
+│   ├── workflows/                                # CI/CD pipelines (Cocotb, CodeQL, Links, Mypy, Ruff, Verible, Verilator)
+│   ├── CODEOWNERS                                # Automated subsystem reviewer assignment
+│   └── pull_request_template.md                  # PR verification & quality gate checklist
+├── .vscode/
+│   ├── extensions.json                           # Recommended HDL & Python IDE extensions
+│   └── settings.json                             # Workspace interpreter & exclusion settings
 ├── build_synth/                                  # Generated Vivado synthesis and timing reports
-├── data/                                         # Empirical SR-30 benchmark and physical realism datasets
+├── data/                                         # Empirical SR-30 benchmark & physical realism datasets
 ├── docs/                                         # Technical specifications, math derivations, and SVG schematics
 ├── rtl/                                          # Synthesizable Verilog HDL implementation
 │   ├── aircraft_engine_simulator_top.v           # Top-level entity with 4-state supervisory FSM
@@ -104,16 +112,16 @@ Raw Vivado implementation reports: `build_synth/utilization.rpt` and `build_synt
 │   ├── calculate_derivatives.v                   # Division-free derivative stage
 │   ├── calculate_next_steps.v                    # Euler integrator with saturation protection
 │   └── clock_prescaler.v                         # Parameterized hardware clock divider
-├── scripts/                                      # Automation, calibration, and toolchain scripts
-│   ├── calculate_metrics.py                      # Unified statistical and SQNR evaluation engine
+├── scripts/                                      # Automation, calibration & toolchain scripts
+│   ├── calculate_metrics.py                      # Unified statistical & SQNR evaluation engine
 │   ├── calibrate_gains.py                        # Empirical SR-30 OLS system identification
 │   ├── config_loader.py                          # Central Single Source of Truth (CSST) schema validator
 │   ├── generate_verilog_header_file.py           # Auto-generates rtl/top_module_params.vh
 │   ├── locate_executables.py                     # Multi-tier EDA binary locator
-│   ├── quantize.py                               # Fixed-point quantization and saturation utilities
+│   ├── quantize.py                               # Fixed-point quantization & saturation utilities
 │   ├── run_synthesis.py                          # Python wrapper for automated Vivado timing sweeps
 │   └── synth.tcl                                 # Vivado Out-of-Context (OOC) batch script
-├── sim_model/                                    # Python reference models and visualization
+├── sim_model/                                    # Python reference models & visualization
 │   ├── aircraft_engine_simulator_floating.py     # Continuous floating-point reference model
 │   ├── aircraft_engine_simulator_fixed_point.py  # Bit-true Q16.16 fixed-point model
 │   ├── engine_datapath_fixed_point.py            # Shared bit-true fixed-point arithmetic datapath
@@ -121,8 +129,18 @@ Raw Vivado implementation reports: `build_synth/utilization.rpt` and `build_synt
 │   └── verify_physical_realism.py                # Steady-state SR-30 operating line verifier
 ├── tb/                                           # Cocotb hardware-in-the-loop testbench
 │   └── test_engine.py                            # AXI bus drivers, telemetry parsers, and assertions
+├── .gitattributes                                # Cross-platform line ending normalization
+├── .gitignore                                    # Transient build & cache exclusions
+├── .pre-commit-config.yaml                       # Automated pipreqs dependency sync hook
+├── .ruff.toml                                    # Strict Ruff complexity & statement bounds (NASA/JPL)
+├── .rules.verible_lint                           # Verible Verilog lint rule configuration
 ├── config.toml                                   # Central Single Source of Truth (CSST) parameters
-├── main.py                                       # Top-level execution and simulation runner script
-├── Makefile                                      # Cross-platform build and verification entry point
-└── README.md
+├── LICENSE                                       # Repository license
+├── main.py                                       # Top-level execution & simulation runner script
+├── Makefile                                      # Cross-platform build & verification entry point
+├── pyproject.toml                                # Strict Mypy type-checking configuration
+├── README.md                                     # Executive summary & navigation hub
+├── requirements.txt                              # Pinned Python dependencies
+├── SECURITY.md                                   # Vulnerability disclosure & security policy
+└── software_results.csv                          # Golden fixed-point reference trace
 ```
