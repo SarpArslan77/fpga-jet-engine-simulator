@@ -36,7 +36,7 @@ class ConfigPhysicalRealismVerifier:
     micro-turbojet literature.
 
     Attributes:
-        sr30_benchmark_csv_path (Path): Filesystem path to the empirical SR-30 steady-state CSV dataset.
+        sr30_benchmark_file_path (Path): Filesystem path to the empirical SR-30 steady-state CSV dataset.
         simulation_step (float): Discrete numerical Euler integration step size (dt) in seconds [s].
         plateau_duration (float): Hold duration per operating point to allow dynamic transients
             to decay into steady-state equilibrium ($> 4\tau$) [s].
@@ -48,7 +48,9 @@ class ConfigPhysicalRealismVerifier:
             mapping fuel flow to thermal release [raw $Q16.16$ LSBs].
         mass_overflow_cooling_gain_quantized (int): Pre-quantized airflow cooling gain ($K_{\text{cool}}$)
             mapping spool rotation to mass-airflow cooling [raw $Q16.16$ LSBs].
-        sr30_benchmark_file_path (Path): Filesystem path where simulated equilibrium
+        combustion_base_temperature_quantized (int): Pre-quantized active combustion baseline offset
+            ($T_{\text{comb\_base}}$) [raw $Q16.16$ LSBs].
+        sr30_benchmarck_file_path (Path): Filesystem path where simulated equilibrium
             operating line telemetry is exported.
     """
     sr30_benchmark_file_path: Path
@@ -60,6 +62,7 @@ class ConfigPhysicalRealismVerifier:
     compressor_pressure_gain_quantized: int
     combustion_heat_gain_quantized: int
     mass_overflow_cooling_gain_quantized: int
+    combustion_base_temperature_quantized: int
 
     sr30_benchmarck_file_path: Path
 
@@ -222,11 +225,12 @@ class PhysicalRealismVerifier:
         ) = self._initialize_output_histories(total_points = total_points)
 
         # Packs physical gains.
-        gain_constants: tuple[int, int, int, int] = (
+        gain_constants: tuple[int, int, int, int, int] = (
             self._cfg.speed_gain_coeff_quantized,
             self._cfg.compressor_pressure_gain_quantized,
             self._cfg.combustion_heat_gain_quantized,
-            self._cfg.mass_overflow_cooling_gain_quantized
+            self._cfg.mass_overflow_cooling_gain_quantized,
+            self._cfg.combustion_base_temperature_quantized
         )
 
         # Initializes current parameters with starting idle conditions.
