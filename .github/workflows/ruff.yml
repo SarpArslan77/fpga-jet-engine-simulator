@@ -26,12 +26,13 @@ jobs:
         #? checkout: Checks out the repository's files into GitHub Action runner's working directory. 
         uses: actions/checkout@v4
 
-        # Detects changes in Python code or tool configs.
-        #TODO AC
+      # Detects changes in Python code or tool configs.
       - name: Check for Python Changes
         uses: dorny/paths-filter@v3
+        #? id: Assigns an identifier to this step.
         id: filter
         with:
+          #? filters: Input parameter of the GitHub Action.
           filters: |
             python:
               - "scripts/**.py"
@@ -42,7 +43,8 @@ jobs:
               - "requirements.txt"
 
       - name: Run Ruff
-        #TODO AC
+        #? steps.filter.outputs.python: Accesses the output of previous step.
+        #? github.event_name: Tells which event triggered the workflow.
         if: steps.filter.outputs.python == 'true' || github.event_name == 'workflow_dispatch'
         #? astral-sh: Actions owner.
         #? ruff-action: Sets up and runs Ruff on the workflow.

@@ -614,7 +614,7 @@ class GraphVisualizer:
 
         # ------- Adds markers to the plots -------
         # Vertical Failure Highlight Line.
-        failure_indices: NDArray[int64] = np.where(speed_history_floating > self._cfg.max_speed)[0] #TODO AC
+        failure_indices: NDArray[int64] = np.where(speed_history_floating > self._cfg.max_speed)[0]
         did_it_fail: bool = (len(failure_indices) > 0)
 
         axes: list[Axes] = [fuel_flow_and_speed_ax, pressure_ax, temperature_ax]

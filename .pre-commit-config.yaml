@@ -1,16 +1,35 @@
 
-#* .pre-commit-config.yaml
-#TODO AC
+#? Framework that automatically runs scripts before a Git commit is created.
 
+#* .pre-commit-config.yaml
+
+#? Defines a list of repositories containing hooks.
 repos:
+  #? Introduces a new element in the YAML list.
   - repo: local
+
+    #? Defines the hooks (checks or commands) to execute.
     hooks:
+      #? Unique identifier used to reference this hook.
       - id: pipreqs-sync
+
+        #? Human-readable name displayed when the hook runs.
         name: Auto-sync requirements.txt (pipreqs)
-        # Scans imports, overwrites requirements.txt while ignoring
-        #   build an venv folders.
+
+        #? Command executed by pre-commit:
+        #   Scans Python imports and overwrites requirements.txt.
+        #   Ignores cache, build and virtual environment folders.
         entry: pipreqs . --force --ignore __pycache__,.mypy_cache,.ruff_cache,.venv,.vscode,build_synth,sim_build
+
+        #? Specifies the language and isolated environment for the hook.
         language: python
+
+        #? Python packages installed in the hook's environment.
         additional_dependencies: ["pipreqs", "cocotbext-axi"]
+
+        #? Prevents pre-commit from appending modified filenames to the command.
         pass_filenames: false
+
+        #? Regex defining which changed files trigger this hook.
+        #   Matches files inside scripts/, sim_model/, tb/, as well as main.py and config.toml.
         files: ^(scripts/|sim_model/|tb/|main\.py|config\.toml)

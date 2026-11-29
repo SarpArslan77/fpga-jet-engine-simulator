@@ -30,8 +30,13 @@ jobs:
     name: Run Engine Simulation & Cocotb Tests (${{ matrix.os }})
     #? runs-on: Instructs GitHub to allocate a VM running specified OS.
     runs-on: ${{ matrix.os }}
-    strategy: #TODO AC
+    #? strategy: Defines how a job should be executed multiple times
+    #   with different configurations.
+    strategy:
+      #? fail-fast: false -> Prevents GitHub from automatically cancelling
+      #   other matrix jobs when one of them fails.
       fail-fast: false
+      #? matrix: Allows execution of same job with different parameters.
       matrix:
         os: [ubuntu-latest, macos-latest]
 
@@ -121,9 +126,9 @@ jobs:
             sim_build/
           if-no-files-found: ignore
 
-  #TODO AC 
   run-simulation-gate:
     name: Run Engine Simulation & Cocotb Tests
+    #? needs: Defines a dependency between jobs.
     needs: run-simulation
     runs-on: ubuntu-latest
     if: always()
