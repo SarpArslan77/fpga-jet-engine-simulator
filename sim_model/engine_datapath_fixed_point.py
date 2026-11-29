@@ -11,7 +11,20 @@ quantized_values_type = tuple[int, int, int]
 
 @dataclass(frozen = True, slots = True)
 class ConfigEngineDatapathFixedPoint:
-    #TODO AD
+    """
+    Configuration parameters for the bit-true fixed-point arithmetic datapath.
+
+    Holds pre-quantized ambient baselines, pre-calculated Euler integration factors (dt / tau),
+    and bit-width specifications governing the division-free hardware target and derivative stages.
+
+    Attributes:
+        fractional_bit_width (int): Radix point bit shift width used for Q-format realignment.
+        ambient_pressure_quantized (int): Quantized atmospheric air pressure (P_amb) [Raw LSBs].
+        ambient_temperature_quantized (int): Quantized ambient room temperature (T_amb) [Raw LSBs].
+        pre_calculated_rotor_inertial_time_const_quantized (int): Pre-calculated rotor lag factor (dt / tau_N) [Raw LSBs].
+        pre_calculated_pressure_volume_time_const_quantized (int): Pre-calculated pressure volume factor (dt / tau_P) [Raw LSBs].
+        pre_calculated_thermal_time_const_quantized (int): Pre-calculated thermal mass factor (dt / tau_T) [Raw LSBs].
+    """
     # ------- Data Representation. -------
     fractional_bit_width: int
 
@@ -23,6 +36,9 @@ class ConfigEngineDatapathFixedPoint:
     pre_calculated_rotor_inertial_time_const_quantized: int
     pre_calculated_pressure_volume_time_const_quantized: int
     pre_calculated_thermal_time_const_quantized: int
+
+    # ------- Gains. -------
+    combustion_base_temperature_quantized: int
 
 #* ======= Engine Datapath Fixed Point Class =======
 class EngineDatapathFixedPoint:
@@ -38,7 +54,7 @@ class EngineDatapathFixedPoint:
             self,
             current_fuel_flow: int,
             current_rotational_speed: int,
-            gain_constants: tuple[int, int, int, int]
+            gain_constants: tuple[int, int, int, int, int]
     ) -> quantized_values_type:
         """
         Calculates the quantized target values for engine states using fixed-point arithmetic.
@@ -49,16 +65,17 @@ class EngineDatapathFixedPoint:
         2. Target Compressor Pressure:
         P_target = P_amb + ((K_P * ((N^2) >> fractional_bit_width)) >> fractional_bit_width)
         3. Target Exhaust Gas Temperature:
-        T_target = T_amb + ((K_heat * W_f) >> fractional_bit_width) - ((K_cool * N) >> fractional_bit_width)
+        T_target = T_amb + T_comb_base + ((K_heat * W_f) >> fractional_bit_width) - ((K_cool * N) >> fractional_bit_width)
 
         Args:
             current_fuel_flow (int): Current quantized commanded fuel flow rate (W_f) [LSBs].
             current_rotational_speed (int): Current quantized rotational speed (N) [LSBs].
-            gain_constants (tuple[int, int, int, int]): Tuple containing quantized system gains:
-                - speed_gain_coeff (int): K_N speed gain coefficient.
+            gain_constants (tuple[int, int, int, int, int]): Tuple containing quantized system gains:
+                - speed_gain_coefficient (int): K_N speed gain coefficient.
                 - compressor_pressure_gain (int): K_P compressor pressure gain.
                 - combustion_heat_gain (int): K_heat combustion thermal gain.
                 - mass_overflow_cooling_gain (int): K_cool airflow cooling gain.
+                - combustion_base_temperature (int): T_comb_base active combustion base offset [Raw LSBs].
 
         Returns:
             quantized_values_type: Tuple containing target state values in raw LSBs:
@@ -67,7 +84,7 @@ class EngineDatapathFixedPoint:
                 - target_exhaust_gas_temperature (int): Target temperature (T_target).
         """
         # Unpacks the gain constants.
-        speed_gain_coefficient, compressor_pressure_gain, combustion_heat_gain, mass_overflow_cooling_gain = gain_constants
+        speed_gain_coefficient, compressor_pressure_gain, combustion_heat_gain, mass_overflow_cooling_gain, combustion_base_temperature = gain_constants
 
         f_width: int = self._cfg.fractional_bit_width
 
@@ -80,7 +97,7 @@ class EngineDatapathFixedPoint:
         target_compressor_pressure: int = self._cfg.ambient_pressure_quantized + ((compressor_pressure_gain * (((current_rotational_speed)**2) >> f_width)) >> f_width)
 
         # Exhaust Gas Temperature.
-        target_exhaust_gas_temperature: int = self._cfg.ambient_temperature_quantized + ((combustion_heat_gain * current_fuel_flow) >> f_width) - ((mass_overflow_cooling_gain * current_rotational_speed) >> f_width)
+        target_exhaust_gas_temperature: int = self._cfg.ambient_temperature_quantized + combustion_base_temperature + ((combustion_heat_gain * current_fuel_flow) >> f_width) - ((mass_overflow_cooling_gain * current_rotational_speed) >> f_width)
 
         return (target_rotational_speed, target_compressor_pressure, target_exhaust_gas_temperature)
 

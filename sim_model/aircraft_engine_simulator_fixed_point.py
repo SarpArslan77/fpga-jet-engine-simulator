@@ -66,7 +66,7 @@ from pandas import DataFrame
 
 # ------- Customs. -------
 from sim_model.engine_datapath_fixed_point import EngineDatapathFixedPoint
-from sim_model.quantize_floats import quantize_floats
+from scripts.quantize import quantize_float
 
 #* ======= Aircraft Engine Simulator's (Fixed Point Type) Config Dataclass =======
 @dataclass(frozen = True)
@@ -89,6 +89,7 @@ class ConfigAircraftEngineSimulatorFixedPoint:
         compressor_pressure_gain_quantized (int): Quantized pressure gain coefficient (K_P) mapping speed squared to pressure [Raw LSBs].
         combustion_heat_gain_quantized (int): Quantized combustion thermal coefficient (K_heat) mapping fuel to heat [Raw LSBs].
         mass_overflow_cooling_gain_quantized (int): Quantized airflow cooling coefficient (K_cool) mapping speed to cooling [Raw LSBs].
+        combustion_base_temperature_quantized (int): Quantized active combustion base temperature offset (T_comb_base) [Raw LSBs].
         max_rotational_speed_quantized (int): Quantized safety limit for engine overspeed failures [Raw LSBs].
         max_compressor_temperature_quantized (int): Quantized safety limit for engine thermal meltdown failures [Raw LSBs].
         software_results_file_path (Path): Filesystem path directory used to export reference verification datasets.
@@ -110,6 +111,7 @@ class ConfigAircraftEngineSimulatorFixedPoint:
     compressor_pressure_gain_quantized: int
     combustion_heat_gain_quantized: int
     mass_overflow_cooling_gain_quantized: int
+    combustion_base_temperature_quantized: int
 
     # ------- Engine Limits. -------
     max_rotational_speed_quantized: int
@@ -181,7 +183,7 @@ class AircraftEngineSimulatorFixedPoint:
             fuel_flow_float = 10.0
 
         # Quantizes the fuel flow.
-        return quantize_floats(
+        return quantize_float(
             val = fuel_flow_float,
             int_bit_width = self._cfg.int_bit_width,
             fractional_bit_width = self._cfg.fractional_bit_width,
@@ -242,9 +244,9 @@ class AircraftEngineSimulatorFixedPoint:
         simulation_step_decimal = Decimal(value = simulation_step_str)
         #? .as_tuple(): Decomposes a Decimal object to its mathematical parts.
         #   f.e. '0.001' -> DecimalTuple(sign = 0, digits = (1,), exponent = -3)
-        raw_exponent: int | str = simulation_step_decimal.as_tuple().exponent #TODO AC
+        raw_exponent: int | str = simulation_step_decimal.as_tuple().exponent
         #?  .exponent: Extracts just the exponent integer of a DecimalTuple.
-        simulation_step_decimal_exponent: int = raw_exponent if isinstance(raw_exponent, int) else 0 #TODO AC
+        simulation_step_decimal_exponent: int = raw_exponent if isinstance(raw_exponent, int) else 0
 
         time_history_rounding_decimals: int = max(0, -simulation_step_decimal_exponent)
 
@@ -358,6 +360,7 @@ class AircraftEngineSimulatorFixedPoint:
         compressor_pressure_gain: int = self._cfg.compressor_pressure_gain_quantized
         combustion_heat_gain: int = self._cfg.combustion_heat_gain_quantized
         mass_overflow_cooling_gain: int = self._cfg.mass_overflow_cooling_gain_quantized
+        combustion_base_temperature_quantized: int = self._cfg.combustion_base_temperature_quantized
 
         for i in range(total_steps):
             # Calculates the current physical simulation time.
@@ -374,6 +377,7 @@ class AircraftEngineSimulatorFixedPoint:
                 compressor_pressure_gain = 0
                 combustion_heat_gain = 0
                 mass_overflow_cooling_gain = 0
+                combustion_base_temperature_quantized = 0
 
             else:
                 # Fetches the inputs.
@@ -384,15 +388,15 @@ class AircraftEngineSimulatorFixedPoint:
             fuel_flow_history[i] = current_fuel_flow
 
             # Fetches the current values.
-            current_speed: int64 = speed_history[i]
-            current_pressure: int64 = pressure_history[i]
-            current_temperature: int64 = temperature_history[i]
+            current_speed = int(speed_history[i])
+            current_pressure = int(pressure_history[i])
+            current_temperature = int(temperature_history[i])
 
             # Calculates the target values.
             target_speed, target_pressure, target_temperature = self._engine_datapath_fixed_point.calculate_target_values(
                 current_fuel_flow = current_fuel_flow,
                 current_rotational_speed = current_speed,
-                gain_constants = (speed_gain_coeff, compressor_pressure_gain, combustion_heat_gain, mass_overflow_cooling_gain)
+                gain_constants = (speed_gain_coeff, compressor_pressure_gain, combustion_heat_gain, mass_overflow_cooling_gain, combustion_base_temperature_quantized)
             )
 
             # Calculates the derivatives.
