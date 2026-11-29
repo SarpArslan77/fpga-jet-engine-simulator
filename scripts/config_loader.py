@@ -4,13 +4,14 @@
 #* ======= Libraries =======
 # ------- Natives. -------
 import tomllib
-from typing import Any
 
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 # ------- Custom. -------
-from sim_model.quantize_floats import quantize_floats
+from scripts.quantize import quantize_float
 
 #* ======= Data Class Initializations =======
 @dataclass(frozen = True, slots = True)
@@ -191,7 +192,8 @@ class GainConfig:
     Configuration parameters defining physical thermodynamic transfer gains.
 
     Holds scaling coefficients and quantized fixed-point multipliers that convert
-    actuator fuel flow and spool rotation into aerodynamic pressures and thermal outputs.
+    actuator fuel flow and spool rotation into aerodynamic pressures and thermal outputs,
+    including the active combustion flameholding baseline offset.
 
     Attributes:
         speed_gain_coeff (float): Speed gain coefficient (K_N) mapping fuel to target speed [% / (kg/h)].
@@ -202,6 +204,8 @@ class GainConfig:
         combustion_heat_gain_quantized (int): Quantized combustion heat gain in raw LSBs.
         mass_overflow_cooling_gain (float): Airflow cooling gain (K_cool) mapping speed to cooling [°C / %].
         mass_overflow_cooling_gain_quantized (int): Quantized airflow cooling gain in raw LSBs.
+        combustion_base_temperature (float): Active combustion flameholding base temperature (T_comb_base) [°C].
+        combustion_base_temperature_quantized (int): Quantized combustion base temperature in raw LSBs.
     """
     speed_gain_coeff: float
     speed_gain_coeff_quantized: int
@@ -215,12 +219,15 @@ class GainConfig:
     mass_overflow_cooling_gain: float
     mass_overflow_cooling_gain_quantized: int
 
+    combustion_base_temperature: float
+    combustion_base_temperature_quantized: int
+
     def __post_init__(self) -> None:
         """
-        Validates that all physical thermodynamic gain coefficients are strictly positive.
+        Validates that all physical thermodynamic gain coefficients and offsets are strictly positive.
 
         Raises:
-            ValueError: If any gain coefficient is less than or equal to zero.
+            ValueError: If any gain coefficient or the combustion base temperature is non-positive.
 
         Returns:
             None
@@ -243,6 +250,11 @@ class GainConfig:
         if self.mass_overflow_cooling_gain <= 0.0:
             raise ValueError(
                 f"mass_overflow_cooling_gain must be > 0.0, got {self.mass_overflow_cooling_gain}"
+            )
+
+        if self.combustion_base_temperature <= 0.0:
+            raise ValueError(
+                f"combustion_base_temperature must be > 0.0, got {self.combustion_base_temperature} °C"
             )
 
 @dataclass(frozen = True, slots = True)
@@ -543,7 +555,8 @@ class ConfigLoader:
                     "speed_gain_coeff",
                     "compressor_pressure_gain",
                     "combustion_heat_gain",
-                    "mass_overflow_cooling_gain"
+                    "mass_overflow_cooling_gain",
+                    "combustion_base_temperature"
                 },
                 "limit": {
                     "max_rotational_speed",
@@ -621,7 +634,7 @@ class ConfigLoader:
         Returns:
             SystemConfig: Fully populated, strongly typed central configuration object.
         """
-        
+
         # ------- Config File Read and Validation. -------
         #? 'rb': Accepts the text streams as a binary file.
         # Reads the file.
@@ -658,20 +671,17 @@ class ConfigLoader:
         )
 
         # -> Ambient.
+        # Pre-binds common keyword arguments.
+        quantize_float_partial = partial(
+            quantize_float,
+            int_bit_width = INT_BIT_WIDTH,
+            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
+            signed = True
+        )
         AMBIENT_PRESSURE: float = cfg["ambient"]["ambient_pressure"]
-        AMBIENT_PRESSURE_QUANTIZED: int = quantize_floats(
-            val = AMBIENT_PRESSURE,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        AMBIENT_PRESSURE_QUANTIZED: int = quantize_float_partial(AMBIENT_PRESSURE)
         AMBIENT_TEMPERATURE: float = cfg["ambient"]["ambient_temperature"]
-        AMBIENT_TEMPERATURE_QUANTIZED: int = quantize_floats(
-            val = AMBIENT_TEMPERATURE,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        AMBIENT_TEMPERATURE_QUANTIZED: int = quantize_float_partial(AMBIENT_TEMPERATURE)
 
         ambient_cfg = AmbientConfig(
             ambient_pressure = AMBIENT_PRESSURE,
@@ -682,26 +692,11 @@ class ConfigLoader:
 
         # -> Inertia.
         ROTOR_INERTIAL_TIME_CONST: float = cfg["inertia"]["rotor_inertial_time_const"]
-        PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST_QUANTIZED: int = quantize_floats(
-            val = (SIMULATION_STEP / ROTOR_INERTIAL_TIME_CONST),
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST_QUANTIZED: int = quantize_float_partial(SIMULATION_STEP / ROTOR_INERTIAL_TIME_CONST)
         PRESSURE_VOLUME_TIME_CONST: float = cfg["inertia"]["pressure_volume_time_const"]
-        PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST_QUANTIZED: int = quantize_floats(
-            val = (SIMULATION_STEP / PRESSURE_VOLUME_TIME_CONST),
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST_QUANTIZED: int = quantize_float_partial(SIMULATION_STEP / PRESSURE_VOLUME_TIME_CONST)
         THERMAL_TIME_CONST: float = cfg["inertia"]["thermal_time_const"]
-        PRE_CALCULATED_THERMAL_TIME_CONST_QUANTIZED: int = quantize_floats(
-            val = (SIMULATION_STEP / THERMAL_TIME_CONST),
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        PRE_CALCULATED_THERMAL_TIME_CONST_QUANTIZED: int = quantize_float_partial(SIMULATION_STEP / THERMAL_TIME_CONST)
 
         inertia_cfg = InertiaConfig(
             rotor_inertial_time_const = ROTOR_INERTIAL_TIME_CONST,
@@ -715,33 +710,15 @@ class ConfigLoader:
 
         # -> Gain.
         SPEED_GAIN_COEFF: float = cfg["gain"]["speed_gain_coeff"]
-        SPEED_GAIN_COEFF_QUANTIZED: int = quantize_floats(
-            val = SPEED_GAIN_COEFF,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        SPEED_GAIN_COEFF_QUANTIZED: int = quantize_float_partial(SPEED_GAIN_COEFF)
         COMPRESSOR_PRESSURE_GAIN: float = cfg["gain"]["compressor_pressure_gain"]
-        COMPRESSOR_PRESSURE_GAIN_QUANTIZED: int = quantize_floats(
-            val = COMPRESSOR_PRESSURE_GAIN,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        COMPRESSOR_PRESSURE_GAIN_QUANTIZED: int = quantize_float_partial(COMPRESSOR_PRESSURE_GAIN)
         COMBUSTION_HEAT_GAIN: float = cfg["gain"]["combustion_heat_gain"]
-        COMBUSTION_HEAT_GAIN_QUANTIZED: int = quantize_floats(
-            val = COMBUSTION_HEAT_GAIN,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        COMBUSTION_HEAT_GAIN_QUANTIZED: int = quantize_float_partial(COMBUSTION_HEAT_GAIN)
         MASS_OVERFLOW_COOLING_GAIN: float = cfg["gain"]["mass_overflow_cooling_gain"]
-        MASS_OVERFLOW_COOLING_GAIN_QUANTIZED: int = quantize_floats(
-            val = MASS_OVERFLOW_COOLING_GAIN,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        MASS_OVERFLOW_COOLING_GAIN_QUANTIZED: int = quantize_float_partial(MASS_OVERFLOW_COOLING_GAIN)
+        COMBUSTION_BASE_TEMPERATURE: float = cfg["gain"]["combustion_base_temperature"]
+        COMBUSTION_BASE_TEMPERATURE_QUANTIZED: int = quantize_float_partial(COMBUSTION_BASE_TEMPERATURE)
 
         gain_cfg = GainConfig(
             speed_gain_coeff = SPEED_GAIN_COEFF,
@@ -751,24 +728,16 @@ class ConfigLoader:
             combustion_heat_gain = COMBUSTION_HEAT_GAIN,
             combustion_heat_gain_quantized = COMBUSTION_HEAT_GAIN_QUANTIZED,
             mass_overflow_cooling_gain = MASS_OVERFLOW_COOLING_GAIN,
-            mass_overflow_cooling_gain_quantized = MASS_OVERFLOW_COOLING_GAIN_QUANTIZED
+            mass_overflow_cooling_gain_quantized = MASS_OVERFLOW_COOLING_GAIN_QUANTIZED,
+            combustion_base_temperature = COMBUSTION_BASE_TEMPERATURE,
+            combustion_base_temperature_quantized = COMBUSTION_BASE_TEMPERATURE_QUANTIZED
         )
 
         # -> Limit.
         MAX_ROTATIONAL_SPEED: float = cfg["limit"]["max_rotational_speed"]
-        MAX_ROTATIONAL_SPEED_QUANTIZED: int = quantize_floats(
-            val = MAX_ROTATIONAL_SPEED,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        MAX_ROTATIONAL_SPEED_QUANTIZED: int = quantize_float_partial(MAX_ROTATIONAL_SPEED)
         MAX_COMPRESSOR_TEMPERATURE: float = cfg["limit"]["max_compressor_temperature"]
-        MAX_COMPRESSOR_TEMPERATURE_QUANTIZED: int = quantize_floats(
-            val = MAX_COMPRESSOR_TEMPERATURE,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
-            signed = True
-        )
+        MAX_COMPRESSOR_TEMPERATURE_QUANTIZED: int = quantize_float_partial(MAX_COMPRESSOR_TEMPERATURE)
 
         limit_cfg = LimitConfig(
             max_rotational_speed = MAX_ROTATIONAL_SPEED,
