@@ -12,7 +12,7 @@
 //* ======= Register Interface for the Aircraft Engine =======
 module axi4_lite #(
     // ------- Parameter. -------
-    parameter TOTAL_BIT_WIDTH = 32
+    parameter [31:0] TOTAL_BIT_WIDTH = 32'd32
 )(
     // ------- Inputs. -------
     // System Signals.

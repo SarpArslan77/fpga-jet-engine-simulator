@@ -7,13 +7,13 @@
 module calculate_derivatives #(
     // ------- Parameters. -------
     // Data Representation.
-    parameter signed INT_BIT_WIDTH = 16,
-    parameter signed FRACTIONAL_BIT_WIDTH = 16,
+    parameter [31:0] INT_BIT_WIDTH = 32'd16,
+    parameter [31:0] FRACTIONAL_BIT_WIDTH = 32'd16,
 
     // Time Constants (Intertia).
-    parameter signed [31:0] PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST = 0,
-    parameter signed [31:0] PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST = 0,
-    parameter signed [31:0] PRE_CALCULATED_THERMAL_TIME_CONST = 0
+    parameter signed [31:0] PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST = 32'sd44,
+    parameter signed [31:0] PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST = 32'sd437,
+    parameter signed [31:0] PRE_CALCULATED_THERMAL_TIME_CONST = 32'sd82
 )(
     // ------- Inputs. -------
     // System Signals.
