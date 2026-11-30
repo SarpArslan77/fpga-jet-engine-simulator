@@ -148,6 +148,8 @@ class InertiaConfig:
         pre_calculated_pressure_volume_time_const_quantized (int): Pre-calculated discrete pressure factor in LSBs.
         thermal_time_const (float): Exhaust gas thermal lag time constant (tau_T) in seconds [s].
         pre_calculated_thermal_time_const_quantized (int): Pre-calculated discrete thermal factor in LSBs.
+        settling_band (float): Dimensionless steady-state error tolerance band (e.g., 0.2 for 20%)
+            used to evaluate transient decay hold durations (-tau * ln(band)).
     """
     rotor_inertial_time_const: float
     pre_calculated_rotor_inertial_time_const_quantized: int
@@ -158,15 +160,16 @@ class InertiaConfig:
     thermal_time_const: float
     pre_calculated_thermal_time_const_quantized: int
 
-    settling_band: float #TODO Update docstring and add post-init verification.
+    settling_band: float
 
     def __post_init__(self) -> None:
         """
-        Validates that all physical time constants are strictly positive.
+        Validates that physical time constants are positive and settling band is bounded.
 
         Raises:
             ValueError: If rotor_inertial_time_const, pressure_volume_time_const,
-                or thermal_time_const is non-positive.
+                or thermal_time_const is non-positive, or if settling_band is not
+                strictly between 0.0 and 1.0.
 
         Returns:
             None
@@ -184,6 +187,11 @@ class InertiaConfig:
         if self.thermal_time_const <= 0.0:
             raise ValueError(
                 f"thermal_time_const (tau_T) must be > 0.0, got {self.thermal_time_const}"
+            )
+
+        if not (0.0 < self.settling_band < 1.0):
+            raise ValueError(
+                f"settling_band must be strictly between 0.0 and 1.0, got {self.settling_band}"
             )
 
 @dataclass(frozen = True, slots = True)
@@ -444,6 +452,35 @@ class TestbenchConfig:
             )
 
 @dataclass(frozen = True, slots = True)
+class CalibrationConfig:
+    """
+    Configuration parameters governing empirical system identification and parameter fitting.
+
+    Defines offline regression hyperparameters used to resolve steady-state collinearity
+    and constrain aerodynamic parameter estimation during Ordinary Least Squares (OLS) fitting.
+
+    Attributes:
+        cooling_ratio (float): Dimensionless aerodynamic cooling-to-heat ratio (K_cool / K_heat)
+            constraining the steady-state thermal energy balance.
+    """
+    cooling_ratio: float
+
+    def __post_init__(self) -> None:
+        """
+        Validates that the cooling ratio is bounded within a physically valid range.
+
+        Raises:
+            ValueError: If cooling_ratio is not strictly between 0.0 and 1.0.
+
+        Returns:
+            None
+        """
+        if not (0.0 < self.cooling_ratio < 1.0):
+            raise ValueError(
+                f"cooling_ratio must be strictly between 0.0 and 1.0, got {self.cooling_ratio}"
+            )
+
+@dataclass(frozen = True, slots = True)
 class SystemConfig:
     """
     Unified top-level system configuration container for the jet engine digital twin.
@@ -461,6 +498,7 @@ class SystemConfig:
         synthesis (SynthesisConfig): Vivado synthesis target clock constraints and sweep bounds.
         register (RegisterConfig): AXI4-Lite memory-mapped register address offsets.
         testbench (TestbenchConfig): Hardware co-simulation execution bounds and test timeouts.
+        calibration (CalibrationConfig): Offline empirical system identification hyperparameters.
     """
     representation: RepresentationConfig
     simulation: SimulationConfig
@@ -471,6 +509,7 @@ class SystemConfig:
     synthesis: SynthesisConfig
     register: RegisterConfig
     testbench: TestbenchConfig
+    calibration: CalibrationConfig
 
     def __post_init__(self) -> None:
         """
@@ -580,6 +619,9 @@ class ConfigLoader:
                     "smoke_test_duration",
                     "compressor_stall_test_duration",
                     "max_thermal_threshold_cross_duration"
+                },
+                "calibration": {
+                    "cooling_ratio"
                 }
             }
 
@@ -770,6 +812,11 @@ class ConfigLoader:
             max_thermal_threshold_cross_duration = cfg["testbench"]["max_thermal_threshold_cross_duration"]
         )
 
+        # -> Calibration.
+        calibration_cfg = CalibrationConfig(
+            cooling_ratio = cfg["calibration"]["cooling_ratio"]
+        )
+
         # -> System.
         cfg_dataclasses: dict[str, Any] = {
             "representation": representation_cfg,
@@ -783,6 +830,8 @@ class ConfigLoader:
 
             "synthesis": synthesis_cfg,
             "register": register_cfg,
+
+            "calibration": calibration_cfg,
 
             "testbench": testbench_cfg
         }

@@ -12,7 +12,7 @@ Thermodynamic transfer gains are identified directly from 15 steady-state operat
 
 * **Spool Speed ($K_N$):** 1D OLS through the origin ($N = K_N \cdot W_f$).
 * **Compressor Pressure ($K_P$):** 1D OLS through the origin on gauge pressure rise ($P - P_{\text{amb}} = K_P \cdot N^2$).
-* **Exhaust Gas Temperature ($K_{\text{heat}}, K_{\text{cool}}, T_{\text{comb-base}}$):** Constrained 1D OLS with an active combustion intercept ($T - T_{\text{amb}} = T_{\text{comb-base}} + K_{\text{heat}} \cdot (W_f - r \cdot N)$), using an aerodynamic cooling ratio $r = K_{\text{cool}} / K_{\text{heat}} = 0.40$ to resolve steady-state collinearity between $W_f$ and $N$.
+* **Exhaust Gas Temperature ($K_{\text{heat}}, K_{\text{cool}}, T_{\text{comb-base}}$):** Constrained 1D OLS with an active combustion intercept ($T - T_{\text{amb}} = T_{\text{comb-base}} + K_{\text{heat}} \cdot (W_f - r \cdot N)$), using the aerodynamic cooling ratio ($r = K_{\text{cool}} / K_{\text{heat}} = 0.40$, configured centrally under `[calibration]` in `config.toml`) to resolve steady-state collinearity between $W_f$ and $N$.
 
 ### Calibration Results
 | Parameter | Symbol | Identified Value | Quantized ($Q16.16$) | Fit ($R^2$) | Residual RMSE |

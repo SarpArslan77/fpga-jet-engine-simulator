@@ -45,3 +45,6 @@ addr_fault_injection = 0x18
 smoke_test_duration = 5e-2 # [s].
 compressor_stall_test_duration = 5e-1 # [s].
 max_thermal_threshold_cross_duration = 3.0 # [s].
+
+[calibration]
+cooling_ratio = 0.40 #TODO scientifically find these value out.

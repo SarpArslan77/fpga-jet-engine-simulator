@@ -146,7 +146,19 @@ class AircraftEngineSimulatorFixedPoint:
             config_aircraft_engine_simulator_fixed_point: ConfigAircraftEngineSimulatorFixedPoint,
             engine_datapath_fixed_point: EngineDatapathFixedPoint
     ) -> None:
-        #TODO AD
+        """
+        Initializes the fixed-point discrete engine simulator instance.
+
+        Args:
+            config_aircraft_engine_simulator_fixed_point (ConfigAircraftEngineSimulatorFixedPoint):
+                Configuration container holding discrete time-step parameters, quantized
+                ambient conditions, system gains, limits, and CSV export file paths.
+            engine_datapath_fixed_point (EngineDatapathFixedPoint): Shared bit-true arithmetic
+                datapath executing target evaluations, discrete derivatives, and lower clamping.
+
+        Returns:
+            None
+        """
         self._cfg: ConfigAircraftEngineSimulatorFixedPoint = config_aircraft_engine_simulator_fixed_point
         self._engine_datapath_fixed_point: EngineDatapathFixedPoint = engine_datapath_fixed_point
 
@@ -237,7 +249,19 @@ class AircraftEngineSimulatorFixedPoint:
             self,
             total_steps: int
     ) -> NDArray[float64]:
-        #TODO AD
+        """
+        Constructs a deterministic simulation timestamp array rounded to the step resolution.
+
+        Extracts the base-10 decimal precision of the discrete simulation step using exact
+        Decimal decomposition, generating a uniformly spaced timeline from 0.0 to
+        total_simulation_time without floating-point accumulation drift.
+
+        Args:
+            total_steps (int): Total number of discrete Euler solver iterations.
+
+        Returns:
+            NDArray[float64]: Contiguous 1D array of rounded simulation timestamps in seconds [s].
+        """
         # Calculates to how many digits the time history should be rounded to.
         simulation_step_str = str(self._cfg.simulation_step)
         #? Decimal(): Class for exact base-10 arithmetic, rather than base-2 binary math.
@@ -265,7 +289,23 @@ class AircraftEngineSimulatorFixedPoint:
             total_steps: int,
             initial_conditions: tuple[int, int, int]
     ) -> tuple[NDArray[int64], NDArray[int64], NDArray[int64], NDArray[int64], NDArray[int64]]:
-        #TODO AD
+        """
+        Pre-allocates simulation state history buffers and sets baseline initial conditions.
+
+        Adheres to NASA/JPL Rule 3 (pre-allocating fixed memory blocks prior to loop execution)
+        by reserving contiguous 64-bit integer NumPy arrays for fuel flow, rotational speed,
+        compressor pressure, exhaust gas temperature, and emergency status flags.
+
+        Args:
+            total_steps (int): Total number of discrete integration time steps.
+            initial_conditions (tuple[int, int, int]): Starting state vector at t = 0 in raw LSBs
+                (initial_speed, initial_pressure, initial_temperature).
+
+        Returns:
+            tuple[NDArray[int64], NDArray[int64], NDArray[int64], NDArray[int64], NDArray[int64]]:
+                5-element tuple of pre-allocated integer arrays for fuel flow, speed,
+                pressure, temperature, and emergency trip status flags.
+        """
         # Unpacks the initial conditions.
         initial_speed, initial_pressure, initial_temperature = initial_conditions
 

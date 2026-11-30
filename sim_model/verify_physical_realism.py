@@ -124,7 +124,7 @@ class PhysicalRealismVerifier:
 
         return fuel_flow_history, initial_conditions
 
-    def _initialize_output_histories( #TODO Merge this method with the one from 'AircraftEngineSimulatorFİxedPoint'.
+    def _initialize_output_histories( 
             self,
             total_points: int
     ) -> tuple[NDArray[int64], NDArray[int64], NDArray[int64]]:
@@ -161,7 +161,7 @@ class PhysicalRealismVerifier:
             temperature_history
         )
 
-    def _export_histories( #TODO Merge this as well.
+    def _export_histories(
             self,
             histories: histories_type
     ) -> None:

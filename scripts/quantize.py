@@ -1,9 +1,6 @@
 
 #* sim_model/quantize_floats.py
 
-#TODO possibly add a class
-#TODO improve these functions and make them a bit more generalisable f.e. also for arrays etc.
-
 def quantize_float(
         val: float,
         int_bit_width: int,
@@ -68,5 +65,20 @@ def dequantize_int(
         val: int,
         fractional_bit_width: int
 ) -> float:
-    #TODO AD
+    """
+    Converts a fixed-point integer into its continuous floating-point equivalent.
+
+    Divides the raw integer bit representation by the scaling factor 2^fractional_bit_width
+    to restore physical floating-point engineering units from quantized LSBs.
+
+    Mathematical Formulation:
+    val_float = val_int / 2^(fractional_bit_width)
+
+    Args:
+        val (int): Quantized integer value in raw fixed-point LSBs.
+        fractional_bit_width (int): Number of fractional bits allocated in the representation.
+
+    Returns:
+        float: Continuous floating-point value in physical engineering units.
+    """
     return float(val / 2**(fractional_bit_width))

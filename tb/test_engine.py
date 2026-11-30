@@ -686,7 +686,7 @@ def load_config() -> dict[str, Any]:
     #   current working directory to the simulators output folder 'sim_build'.
     #   --> Absolute path has to be passed and not just json file name.
     MAIN_DIR_PATH: Path = Path(__file__).resolve().parent
-    JSON_FILE_PATH: Path = MAIN_DIR_PATH / "config.json" #TODO FH
+    JSON_FILE_PATH: Path = MAIN_DIR_PATH / "config.json"
 
     try:
         with open(

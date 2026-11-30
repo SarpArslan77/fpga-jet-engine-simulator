@@ -146,7 +146,22 @@ class ExecutableLocater:
             hardcoded_path: Path | None,
             executable_relative_path: Path | None = None
     ) -> Path | None:
-        #TODO AD
+        """
+        Validates a user-configured fallback filesystem path against candidate executables.
+
+        Evaluates whether the provided path directly references an existing binary file.
+        If the path represents an installation directory, checks for relative binary
+        locations (such as '<dir>/bin/binary.exe' or '<dir>/binary.exe') before returning
+        the verified absolute path.
+
+        Args:
+            hardcoded_path (Path | None): User-provided candidate executable or root directory path.
+            executable_relative_path (Path | None): Expected relative path from the root
+                directory to the target binary (e.g., 'bin/iverilog.exe'). Defaults to None.
+
+        Returns:
+            Path | None: Verified filesystem path to an existing binary file, or None if invalid.
+        """
         # Checks the user-passed hardcoded path.
         if hardcoded_path is not None:
             if hardcoded_path.is_file():

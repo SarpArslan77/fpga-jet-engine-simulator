@@ -119,6 +119,26 @@ from scripts.quantize import quantize_float
 #* ======= Calibrated Gains Output Dataclass =======
 @dataclass(frozen = True, slots = True)
 class CalibratedGains:
+    """
+    Container holding empirical transfer gains and residual quality metrics.
+
+    Stores continuous floating-point coefficients estimated via Ordinary Least Squares (OLS)
+    regression against experimental SR-30 testbed data, along with their bit-true Q16.16
+    quantized representations and statistical verification metrics.
+
+    Attributes:
+        speed_gain_coeff (float): Identified continuous rotational speed gain (K_N) [% / (kg/h)].
+        compressor_pressure_gain (float): Identified continuous pressure gain (K_P) [kPa / %²].
+        combustion_heat_gain (float): Identified continuous combustion heat gain (K_heat) [°C / (kg/h)].
+        mass_overflow_cooling_gain (float): Identified continuous airflow cooling gain (K_cool) [°C / %].
+        speed_gain_coeff_quantized (int): Quantized speed gain in raw Q16.16 LSBs.
+        compressor_pressure_gain_quantized (int): Quantized pressure gain in raw Q16.16 LSBs.
+        combustion_heat_gain_quantized (int): Quantized combustion heat gain in raw Q16.16 LSBs.
+        mass_overflow_cooling_gain_quantized (int): Quantized airflow cooling gain in raw Q16.16 LSBs.
+        speed_metrics (CalculatedMetrics): Statistical residual error metrics for rotational speed.
+        pressure_metrics (CalculatedMetrics): Statistical residual error metrics for compressor pressure.
+        temperature_metrics (CalculatedMetrics): Statistical residual error metrics for exhaust temperature.
+    """
     # ------- Estimated Continuous (Floats) Gains. -------
     speed_gain_coeff: float
     compressor_pressure_gain: float
@@ -139,20 +159,68 @@ class CalibratedGains:
 #* ======= Config Gains Calibrator Dataclass =======
 @dataclass(frozen = True, slots = True)
 class ConfigGainsCalibrator:
+    """
+    Configuration parameters governing empirical SR-30 system identification.
+
+    Attributes:
+        sr30_benchmark_file_path (Path): Filesystem path to the empirical SR-30 steady-state CSV dataset.
+        fractional_bit_width (int): Radix point bit shift width used for fixed-point quantization.
+        int_bit_width (int): Integer word length allocated including the sign bit.
+        cooling_ratio (float): Dimensionless aerodynamic cooling-to-heat ratio (K_cool / K_heat)
+            used to constrain the thermal balance regression.
+    """
     sr30_benchmark_file_path: Path
 
     fractional_bit_width: int
     int_bit_width: int
 
+    cooling_ratio: float
+
 #* ======= Gains Calibrator Class =======
 class GainsCalibrator:
+    """
+    Empirical system identification engine for single-spool turbojet transfer gains.
+
+    Executes decoupled Ordinary Least Squares (OLS) regression models on steady-state
+    engine plateaus from experimental literature (SR-30 testbed), deriving rotor speed ($K_N$),
+    compressor pressure ($K_P$), and exhaust gas temperature ($K_{\text{heat}}, K_{\text{cool}}, T_{\text{comb-base}}$)
+    parameters while enforcing physical boundary gates and Q16.16 quantization.
+    """
     def __init__(
             self,
             config_gains_calibrator: ConfigGainsCalibrator
     ) -> None:
+        """
+        Initializes the GainsCalibrator instance with system identification configurations.
+
+        Args:
+            config_gains_calibrator (ConfigGainsCalibrator): Configuration container holding
+                benchmark file paths, fixed-point bit widths, and the aerodynamic cooling ratio.
+
+        Returns:
+            None
+        """
         self._cfg: ConfigGainsCalibrator = config_gains_calibrator
 
-    def _load_and_scale_benchmark(self) -> tuple[NDArray[float64], NDArray[float64], NDArray[float64], NDArray[float64]]:
+    def _load_and_scale_benchmark(self) -> tuple[
+            NDArray[float64],
+            NDArray[float64],
+            NDArray[float64],
+            NDArray[float64]
+        ]:
+        """
+        Loads the empirical SR-30 steady-state benchmark dataset and unscales raw LSBs.
+
+        Parses the reference CSV file containing quantized fixed-point integer columns,
+        converting fuel flow, spool speed, compressor pressure, and exhaust gas temperature
+        into continuous physical floating-point engineering units.
+
+        Returns:
+            tuple[NDArray[float64], NDArray[float64], NDArray[float64], NDArray[float64]]:
+                4-element tuple of continuous 1D NumPy arrays containing unscaled benchmark
+                fuel flows [kg/h], rotational speeds [%], compressor pressures [kPa],
+                and exhaust gas temperatures [°C].
+        """
         # Loads csv file as a DataFrame.
         df: DataFrame = pd.read_csv(self._cfg.sr30_benchmark_file_path)
 
@@ -180,6 +248,24 @@ class GainsCalibrator:
             fuel_flow_true: NDArray[float64],
             speed_true: NDArray[float64]
     ) -> tuple[float, CalculatedMetrics]:
+        """
+        Fits the rotor mechanical speed gain (K_N) via 1D OLS regression through the origin.
+
+        Evaluates the steady-state equilibrium condition (dN/dt = 0):
+        N = K_N * W_f
+        K_N = sum(W_f[i] * N[i]) / sum(W_f[i]^2)
+
+        Args:
+            fuel_flow_true (NDArray[float64]): Commanded benchmark fuel flow rate [kg/h].
+            speed_true (NDArray[float64]): Measured benchmark rotational spool speed [%].
+
+        Raises:
+            ValueError: If the identified speed gain is non-positive (K_N <= 0.0).
+
+        Returns:
+            tuple[float, CalculatedMetrics]: A 2-element tuple containing the identified
+                continuous speed gain coefficient (K_N) and its statistical residual metrics.
+        """
         # Computes the numerator and denominator with dot-products.
         numerator: float64 = np.dot(
             a = fuel_flow_true,
@@ -219,6 +305,25 @@ class GainsCalibrator:
             pressure_true: NDArray[float64],
             ambient_pressure: float,
     ) -> tuple[float, CalculatedMetrics]:
+        """
+        Fits the compressor pressure rise gain (K_P) via 1D OLS regression through the origin.
+
+        Evaluates the steady-state turbomachinery pressure relationship (dP/dt = 0):
+        (P - P_amb) = K_P * (N^2)
+        K_P = sum((N[i]^2) * (P[i] - P_amb)) / sum((N[i]^2)^2)
+
+        Args:
+            speed_true (NDArray[float64]): Measured benchmark rotational spool speed [%].
+            pressure_true (NDArray[float64]): Measured benchmark compressor outlet pressure [kPa].
+            ambient_pressure (float): Atmospheric baseline ambient air pressure [kPa].
+
+        Raises:
+            ValueError: If the identified compressor pressure gain is non-positive (K_P <= 0.0).
+
+        Returns:
+            tuple[float, CalculatedMetrics]: A 2-element tuple containing the identified
+                continuous pressure gain coefficient (K_P) and its statistical residual metrics.
+        """
         # Computes the numerator and denominator with dot-products.
         input_regressor: NDArray[float64] = speed_true**2
         dependent: NDArray[float64] = pressure_true - ambient_pressure
@@ -260,10 +365,40 @@ class GainsCalibrator:
             speed_true: NDArray[float64],
             temperature_true: NDArray[float64],
             ambient_temperature: float
-    ) -> tuple[float, float, float, CalculatedMetrics]:
-        cooling_ratio: float = 0.40 #TODO FH
+    ) -> tuple[
+            float,
+            float,
+            float,
+            CalculatedMetrics
+        ]:
+        """
+        Fits combustion heat and cooling gains with an active flameholding base offset.
+
+        Resolves steady-state collinearity between fuel flow and rotor speed using the configured
+        aerodynamic cooling ratio r = K_cool / K_heat:
+        (T - T_amb) = T_comb_base + K_heat * (W_f - r * N)
+
+        Computes K_heat and T_comb_base via 1D OLS linear regression with intercept, followed
+        by back-calculating K_cool = K_heat * r.
+
+        Args:
+            fuel_flow_true (NDArray[float64]): Commanded benchmark fuel flow rate [kg/h].
+            speed_true (NDArray[float64]): Measured benchmark rotational spool speed [%].
+            temperature_true (NDArray[float64]): Measured benchmark exhaust gas temperature [°C].
+            ambient_temperature (float): Ambient baseline air temperature [°C].
+
+        Raises:
+            ValueError: If combustion heat gain (K_heat) or airflow cooling gain (K_cool) is non-positive.
+
+        Returns:
+            tuple[float, float, float, CalculatedMetrics]: A 4-element tuple containing:
+                - heat_gain (float): Combustion heat gain (K_heat) [°C / (kg/h)].
+                - cooling_gain (float): Mass-airflow cooling gain (K_cool) [°C / %].
+                - combustion_base_temperature (float): Active combustion flameholding offset [°C].
+                - calculated_metrics (CalculatedMetrics): Statistical residual error metrics.
+        """
         # Constructs the single 1D regressor (x) and dependent vector (y).
-        regressor: NDArray[float64] = fuel_flow_true - (cooling_ratio * speed_true)
+        regressor: NDArray[float64] = fuel_flow_true - (self._cfg.cooling_ratio * speed_true)
         dependent: NDArray[float64] = temperature_true - ambient_temperature
 
         # Calculates the means.
@@ -282,7 +417,7 @@ class GainsCalibrator:
 
         # Calculates heat- (K_heat) and cooling (K_cool) gains.
         heat_gain = float(numerator / denominator)
-        cooling_gain: float = heat_gain * cooling_ratio
+        cooling_gain: float = heat_gain * self._cfg.cooling_ratio
 
         # Checks for physical sanity (K_heat > 0 and K_cool > 0).
         if (heat_gain <= 0.0):
@@ -314,6 +449,21 @@ class GainsCalibrator:
             self,
             ambient_conditions: tuple[float, float]
     ) -> CalibratedGains:
+        """
+        Executes the complete empirical system identification and gain quantization pipeline.
+
+        Loads steady-state benchmark data, fits all three physical subsystems (Speed, Pressure, EGT),
+        validates physical boundary sanity gates, quantizes continuous gains into bit-true Q16.16
+        integers, and bundles the results into a CalibratedGains dataclass.
+
+        Args:
+            ambient_conditions (tuple[float, float]): 2-element tuple of ambient baselines
+                (ambient_pressure [kPa], ambient_temperature [°C]).
+
+        Returns:
+            CalibratedGains: Container populated with continuous gains, quantized LSBs,
+                and residual error verification metrics across all states.
+        """
         # Unpacks the conditions.
         (   ambient_pressure,
             ambient_temperature
@@ -385,6 +535,19 @@ class GainsCalibrator:
             cls,
             calibrated_gains: CalibratedGains
     ) -> None:
+        """
+        Prints a formatted tabular terminal report of the empirical calibration results.
+
+        Displays identified continuous parameters, quantized Q16.16 integer LSB values,
+        coefficient of determination (R²) scores, and detailed residual error metrics
+        (MAE, RMSE, Peak Error) for verification and documentation.
+
+        Args:
+            calibrated_gains (CalibratedGains): Dataclass containing identified gains and metrics.
+
+        Returns:
+            None
+        """
         divider_double: str = "=" * 94
         divider_single: str = "-" * 94
 

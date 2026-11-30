@@ -42,12 +42,32 @@ class ConfigEngineDatapathFixedPoint:
 
 #* ======= Engine Datapath Fixed Point Class =======
 class EngineDatapathFixedPoint:
-    #TODO AD
+    """
+    Bit-true fixed-point arithmetic datapath executing discrete engine state transitions.
+
+    Implements the core mathematical pipeline in two's-complement Q16.16 integer arithmetic:
+    1. Steady-state target value calculation via scaled multipliers.
+    2. Division-free discrete derivative evaluation using pre-calculated time constants.
+    3. Forward Euler accumulation with physical lower-bound saturation clamping.
+
+    Acts as the canonical, shared software datapath powering both the full transient
+    simulator and the steady-state empirical benchmark verifier.
+    """
     def __init__(
             self,
             config_engine_datapath_fixed_point: ConfigEngineDatapathFixedPoint
     ) -> None:
-        #TODO AD
+        """
+        Initializes the fixed-point arithmetic datapath with physical constants and bit widths.
+
+        Args:
+            config_engine_datapath_fixed_point (ConfigEngineDatapathFixedPoint): Configuration
+                container holding fractional bit-width scaling parameters, quantized ambient
+                baselines, and pre-calculated discrete integration factors.
+
+        Returns:
+            None
+        """
         self._cfg: ConfigEngineDatapathFixedPoint = config_engine_datapath_fixed_point
 
     def calculate_target_values(
@@ -153,7 +173,31 @@ class EngineDatapathFixedPoint:
             current_values: quantized_values_type,
             derivative_values: quantized_values_type
     ) -> quantized_values_type:
-        #TODO AD
+        """
+        Advances engine states by one discrete time step via forward Euler accumulation and clamping.
+
+        Integrates instantaneous discrete derivatives into the current state vector and
+        enforces deterministic physical lower boundaries to prevent unphysical negative
+        rotational speeds or sub-ambient pneumatic and thermal states.
+
+        Mathematical Formulations:
+        1. Rotational Speed:
+           N[k+1] = max(0, N[k] + dN[k])
+        2. Compressor Pressure:
+           P[k+1] = max(P_amb, P[k] + dP[k])
+        3. Exhaust Gas Temperature:
+           T[k+1] = max(T_amb, T[k] + dT[k])
+
+        Args:
+            current_values (quantized_values_type): 3-element tuple of current states
+                (current_speed, current_pressure, current_temperature) in raw Q16.16 LSBs.
+            derivative_values (quantized_values_type): 3-element tuple of discrete increments
+                (d_speed, d_pressure, d_temperature) in raw Q16.16 LSBs.
+
+        Returns:
+            quantized_values_type: 3-element tuple of accumulated and clamped future states
+                (next_speed, next_pressure, next_temperature) in raw Q16.16 LSBs.
+        """
         # Unpacks the parameters.
         current_rotational_speed, current_compressor_pressure, current_exhaust_gas_temperature = current_values
         d_rotational_speed, d_compressor_pressure, d_exhaust_gas_temperature = derivative_values

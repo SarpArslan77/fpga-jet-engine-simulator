@@ -458,7 +458,8 @@ if __name__ == "__main__":
     config_gains_calibrator = ConfigGainsCalibrator(
         sr30_benchmark_file_path = SR30_BENCHMARK_FILE_PATH,
         fractional_bit_width = cfg.representation.fractional_bit_width,
-        int_bit_width = cfg.representation.int_bit_width
+        int_bit_width = cfg.representation.int_bit_width,
+        cooling_ratio = cfg.calibration.cooling_ratio
     )
     gains_calibrator = GainsCalibrator(config_gains_calibrator = config_gains_calibrator)
 
@@ -594,7 +595,6 @@ if __name__ == "__main__":
     # Loads the benchmark reference.
     benchmark_df: DataFrame = pd.read_csv(SR30_BENCHMARK_FILE_PATH)
 
-    #TODO Add a function to scale the numbers up and down (quantize / unquantize). (update quantize_floats to be 2-way onsie)
     benchmark_fuel_flow_scaled: NDArray[float64] = (benchmark_df["fuel_flow"].to_numpy()) / FIXED_POINT_SCALE_FACTOR
     benchmark_speed_scaled: NDArray[float64] = (benchmark_df["speed"].to_numpy()) / FIXED_POINT_SCALE_FACTOR
     benchmark_pressure_scaled: NDArray[float64] = (benchmark_df["pressure"].to_numpy()) / FIXED_POINT_SCALE_FACTOR
