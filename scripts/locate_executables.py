@@ -143,25 +143,22 @@ class ExecutableLocater:
 
     def _check_hardcoded_path(
             self,
-            hardcoded_executable_path: Path | None
+            hardcoded_path: Path | None,
+            executable_relative_path: Path | None = None
     ) -> Path | None:
-        """
-        Validates the accessibility and file status of a user-supplied hardcoded path.
-
-        Confirms whether an optional fallback configuration points to an existing,
-        valid executable file on the local filesystem.
-
-        Args:
-            hardcoded_executable_path (Path | None): User-provided candidate path to test.
-
-        Returns:
-            Path | None: The validated filesystem path if it represents an existing file,
-                otherwise None.
-        """
+        #TODO AD
         # Checks the user-passed hardcoded path.
-        if hardcoded_executable_path is not None:
-            if hardcoded_executable_path.is_file():
-                return hardcoded_executable_path
+        if hardcoded_path is not None:
+            if hardcoded_path.is_file():
+                return hardcoded_path
+            if executable_relative_path is not None:
+                candidate_executable_paths: list[Path] = [
+                    hardcoded_path / executable_relative_path,
+                    hardcoded_path / executable_relative_path.name
+                ]
+                for candidate_executable_path in candidate_executable_paths:
+                    if candidate_executable_path.is_file():
+                        return candidate_executable_path
 
         return None
 
@@ -192,6 +189,45 @@ class ExecutableLocater:
                 return executable_path
 
         return None
+
+    def _register_verilator_root(
+            self,
+            verilator_binary_path: Path
+    ) -> None:
+        """
+        Resolves and exports the 'VERILATOR_ROOT' environment variable if unset.
+
+        Inspects candidate runtime asset directories relative to the discovered Verilator
+        executable (evaluating '<install_root>/share/verilator' and '<install_root>').
+        Validates the presence of an 'include' directory containing runtime headers
+        before registering the verified directory path into os.environ.
+
+        Args:
+            verilator_binary_path (Path): Filesystem path to the verified Verilator binary.
+
+        Returns:
+            None
+        """
+        # Preserves explicitly pre-defined user environment configuration.
+        if "VERILATOR_ROOT" in os.environ:
+            return
+
+        # Traverses verilator install directory.
+        #   f.e. '<install_root>/bin/verilator_bin' -> '<install_root>'.
+        install_root_dir: Path = verilator_binary_path.resolve().parent.parent
+
+        # Evaluates standard package and flat in-tree layouts.
+        candidate_root_dirs: list[Path] = [
+            install_root_dir / "share" / "verilator",
+            install_root_dir
+        ]
+        for candidate_root_dir in candidate_root_dirs:
+            include_dir: Path = candidate_root_dir / "include"
+            if include_dir.is_dir():
+                os.environ["VERILATOR_ROOT"] = str(candidate_root_dir)
+                return
+
+        return
 
     #* ======= Iverilog Executable Locater =======
     def locate_iverilog_executable(self) -> Path:
@@ -245,7 +281,10 @@ class ExecutableLocater:
                 executable_common_installation_directories = common_installation_dirs,
                 executable_relative_path = relative_path
             ),
-            lambda: self._check_hardcoded_path(hardcoded_executable_path = self._cfg.hardcoded_iverilog_path)
+            lambda: self._check_hardcoded_path(
+                hardcoded_path = self._cfg.hardcoded_iverilog_path,
+                executable_relative_path = relative_path
+            )
         ]
 
         for search_operation in search_operations:
@@ -285,7 +324,11 @@ class ExecutableLocater:
         1. System 'PATH' environment variable via shell lookup ('verilator_bin' and 'verilator').
         2. The 'VERILATOR_ROOT' environment variable.
         3. Standard platform installation directories (Windows, Linux, OSS CAD Suite).
-        4. Optional hardcoded fallback configuration.
+        4. Optional hardcoded fallback configuration (accepting binaries or directory roots).
+
+        Upon locating a valid binary, automatically resolves and registers the 'VERILATOR_ROOT'
+        environment variable into os.environ (if unset) by verifying the presence of runtime
+        'include' headers, ensuring child processes execute without manual shell configuration.
 
         Raises:
             FileNotFoundError: If the 'verilator' executable cannot be resolved across any
@@ -300,7 +343,7 @@ class ExecutableLocater:
             windows_binary_name = "bin/verilator_bin.exe",
             linux_binary_name = "bin/verilator"
         )
-        
+
         # Defines common installation paths.
         common_installation_dirs: list[Path] = [
             # Windows.
@@ -309,7 +352,7 @@ class ExecutableLocater:
             Path("C:/tools/verilator"),
             Path("C:/tools/oss-cad-suite"),
             Path("C:/msys64/mingw64"),
-            
+
             # Linux & Intel macOS.
             Path("/usr"),
             Path("/usr/local"),
@@ -318,7 +361,7 @@ class ExecutableLocater:
             # Apple Silicon macOS.
             Path("/opt/homebrew")
         ]
-        
+
         # List of all search functions, executed one-by-one in strict priority order.
         search_operations: list[Callable[[], Path | None]] = [
             lambda: self._search_in_system_path(system_cmds = ("verilator_bin", "verilator")),
@@ -330,12 +373,18 @@ class ExecutableLocater:
                 executable_common_installation_directories = common_installation_dirs,
                 executable_relative_path = relative_path
             ),
-            lambda: self._check_hardcoded_path(hardcoded_executable_path = self._cfg.hardcoded_verilator_path)
+            lambda: self._check_hardcoded_path(
+                hardcoded_path = self._cfg.hardcoded_verilator_path,
+                executable_relative_path = relative_path
+            )
         ]
-        
+
         for search_operation in search_operations:
             path: Path | None = search_operation()
             if path is not None:
+                # Registers the root in environment.
+                self._register_verilator_root(verilator_binary_path = path)
+
                 return path
 
         # IF none of the paths are valid, than raises an error.
@@ -411,7 +460,10 @@ class ExecutableLocater:
                 executable_common_installation_directories = common_installation_dirs,
                 executable_relative_path = relative_path
             ),
-            lambda: self._check_hardcoded_path(hardcoded_executable_path = self._cfg.hardcoded_verilator_path)
+            lambda: self._check_hardcoded_path(
+                hardcoded_path = self._cfg.hardcoded_verilator_path,
+                executable_relative_path = relative_path
+            )
         ]
 
         for search_operation in search_operations:
