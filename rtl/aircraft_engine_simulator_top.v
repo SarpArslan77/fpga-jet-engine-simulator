@@ -10,12 +10,12 @@
 module aircraft_engine_simulator_top #(
     // ------- Parameters. -------
     // -> Frequencies.
-    parameter SYSTEM_CLK_FREQ = `SYSTEM_CLK_FREQ, // [Hz].
-    parameter TARGET_CLK_FREQ = `TARGET_CLK_FREQ,
+    parameter [31:0] SYSTEM_CLK_FREQ = `SYSTEM_CLK_FREQ, // [Hz].
+    parameter [31:0] TARGET_CLK_FREQ = `TARGET_CLK_FREQ,
 
     // -> Data Representation.
-    parameter INT_BIT_WIDTH = `INT_BIT_WIDTH,
-    parameter FRACTIONAL_BIT_WIDTH = `FRACTIONAL_BIT_WIDTH,
+    parameter [31:0] INT_BIT_WIDTH = `INT_BIT_WIDTH,
+    parameter [31:0] FRACTIONAL_BIT_WIDTH = `FRACTIONAL_BIT_WIDTH,
 
     // -> Ambient Conditions.
     parameter signed [31:0] AMBIENT_PRESSURE = `AMBIENT_PRESSURE, // 101.3 kPa.

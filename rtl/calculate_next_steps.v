@@ -7,12 +7,12 @@
 module calculate_next_steps #(
     // ------- Parameters. -------
     // Data Representation.
-    parameter INT_BIT_WIDTH = 16,
-    parameter FRACTIONAL_BIT_WIDTH = 16,
+    parameter [31:0] INT_BIT_WIDTH = 32'd16,
+    parameter [31:0] FRACTIONAL_BIT_WIDTH = 32'd16,
 
     // Ambient Conditions.
-    parameter signed [31:0] AMBIENT_PRESSURE = 0,
-    parameter signed [31:0] AMBIENT_TEMPERATURE = 0
+    parameter signed [31:0] AMBIENT_PRESSURE = 32'sd6_638_797,
+    parameter signed [31:0] AMBIENT_TEMPERATURE = 32'sd983_040
 )(
     // ------- Inputs. -------
     // Currents.
