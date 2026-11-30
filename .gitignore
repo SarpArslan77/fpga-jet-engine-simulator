@@ -6,6 +6,9 @@ __pycache__/
 /.ruff_cache/
 /.mypy_cache/
 
+# Simulation results.
+software_results.csv
+
 #* ======= Hardware Simulation =======
 # Cocotb build output directory.
 sim_build/
