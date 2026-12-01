@@ -34,9 +34,7 @@ module calculate_next_steps #(
     localparam TOTAL_BIT_WIDTH = INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH;
 
     // Maximum Possible Numbers.
-    localparam MAX_ROTATIONAL_SPEED = (32'd1 << (TOTAL_BIT_WIDTH-1)) - 1;
-    localparam MAX_COMPRESSOR_PRESSURE = (32'd1 << (TOTAL_BIT_WIDTH-1)) - 1;
-    localparam MAX_EXHAUST_GAS_TEMPERATURE = (32'd1 << (TOTAL_BIT_WIDTH-1)) - 1;
+    localparam MAX_NUM_32B = (32'd1 << (TOTAL_BIT_WIDTH-1)) - 1;
 
     //* ======= Wires. =======
     // ------- Rotational Speed. -------
@@ -44,16 +42,16 @@ module calculate_next_steps #(
 
     // Positive Overflow Detection.
     wire is_pos_overflow_detected_rotational_speed = (~current_rotational_speed[TOTAL_BIT_WIDTH-1] & ~d_rotational_speed[TOTAL_BIT_WIDTH-1] & calculated_rotational_speed[TOTAL_BIT_WIDTH-1]); // Pos + Pos = Neg.
-    wire signed [TOTAL_BIT_WIDTH-1:0] pos_saturated_rotational_speed = is_pos_overflow_detected_rotational_speed ? MAX_ROTATIONAL_SPEED : calculated_rotational_speed;
+    wire signed [TOTAL_BIT_WIDTH-1:0] pos_saturated_rotational_speed = is_pos_overflow_detected_rotational_speed ? MAX_NUM_32B : calculated_rotational_speed;
 
     // Negative Overflow Detection.
-    assign next_rotational_speed = (pos_saturated_rotational_speed[TOTAL_BIT_WIDTH-1]) ? 0 : pos_saturated_rotational_speed;
+    assign next_rotational_speed = (pos_saturated_rotational_speed[TOTAL_BIT_WIDTH-1]) ? 32'd0 : pos_saturated_rotational_speed;
 
     // ------- Compressor Pressure. -------
     wire signed [TOTAL_BIT_WIDTH-1:0] calculated_compressor_pressure = current_compressor_pressure + d_compressor_pressure;
 
     wire is_pos_overflow_detected_compressor_pressure = (~current_compressor_pressure[TOTAL_BIT_WIDTH-1] & ~d_compressor_pressure[TOTAL_BIT_WIDTH-1] & calculated_compressor_pressure[TOTAL_BIT_WIDTH-1]); // Pos + Pos = Neg.
-    wire signed [TOTAL_BIT_WIDTH-1:0] pos_saturated_compressor_pressure = is_pos_overflow_detected_compressor_pressure ? MAX_COMPRESSOR_PRESSURE : calculated_compressor_pressure;
+    wire signed [TOTAL_BIT_WIDTH-1:0] pos_saturated_compressor_pressure = is_pos_overflow_detected_compressor_pressure ? MAX_NUM_32B : calculated_compressor_pressure;
 
     assign next_compressor_pressure = (pos_saturated_compressor_pressure < AMBIENT_PRESSURE) ? AMBIENT_PRESSURE : pos_saturated_compressor_pressure;
 
@@ -61,7 +59,7 @@ module calculate_next_steps #(
     wire signed [TOTAL_BIT_WIDTH-1:0] calculated_exhaust_gas_temperature = current_exhaust_gas_temperature + d_exhaust_gas_temperature;
 
     wire is_pos_overflow_detected_exhaust_gas_temperature = (~current_exhaust_gas_temperature[TOTAL_BIT_WIDTH-1] & ~d_exhaust_gas_temperature[TOTAL_BIT_WIDTH-1] & calculated_exhaust_gas_temperature[TOTAL_BIT_WIDTH-1]); // Pos + Pos = Neg.
-    wire signed [TOTAL_BIT_WIDTH-1:0] pos_saturated_exhaust_gas_temperature = is_pos_overflow_detected_exhaust_gas_temperature ? MAX_EXHAUST_GAS_TEMPERATURE : calculated_exhaust_gas_temperature;
+    wire signed [TOTAL_BIT_WIDTH-1:0] pos_saturated_exhaust_gas_temperature = is_pos_overflow_detected_exhaust_gas_temperature ? MAX_NUM_32B : calculated_exhaust_gas_temperature;
 
     assign next_exhaust_gas_temperature = (pos_saturated_exhaust_gas_temperature < AMBIENT_TEMPERATURE) ? AMBIENT_TEMPERATURE : pos_saturated_exhaust_gas_temperature;
 endmodule
