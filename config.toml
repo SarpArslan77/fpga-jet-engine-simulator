@@ -7,11 +7,11 @@ simulation_step = 1e-3
 total_simulation_time = 20.0 # [s].
 
 [ambient]
-ambient_pressure = 101.3 # [kPa].
-ambient_temperature = 15.0
+ambient_pressure = 101.325 # [kPa].
+ambient_temperature = 15.0 # [C*].
 
 [inertia]
-rotor_inertial_time_const = 1.5 #TODO Explain in LaTex how it is derived from the paper.
+rotor_inertial_time_const = 1.5
 pressure_volume_time_const = 0.15
 thermal_time_const = 0.8
 settling_band = 0.2
@@ -24,8 +24,8 @@ mass_overflow_cooling_gain = 1.3858
 combustion_base_temperature = 295.563 # [C*].
 
 [limit]
-max_rotational_speed = 110.0 #TODO Realistically find these values.
-max_compressor_temperature = 600.0
+max_rotational_speed = 110.0
+max_exhaust_gas_temperature = 720.0
 
 [synthesis]
 synth_target_period = 11.00 # [ns].

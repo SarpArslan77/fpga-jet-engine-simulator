@@ -276,21 +276,21 @@ class LimitConfig:
     Attributes:
         max_rotational_speed (float): Maximum safe rotational spool speed limit in percent [%].
         max_rotational_speed_quantized (int): Quantized overspeed safety trip threshold in raw LSBs.
-        max_compressor_temperature (float): Maximum safe exhaust gas temperature in degrees Celsius [°C].
-        max_compressor_temperature_quantized (int): Quantized thermal meltdown threshold in raw LSBs.
+        max_exhaust_gas_temperature (float): Maximum safe exhaust gas temperature in degrees Celsius [°C].
+        max_exhaust_gas_temperature_quantized (int): Quantized thermal meltdown threshold in raw LSBs.
     """
     max_rotational_speed: float
     max_rotational_speed_quantized: int
 
-    max_compressor_temperature: float
-    max_compressor_temperature_quantized: int
+    max_exhaust_gas_temperature: float
+    max_exhaust_gas_temperature_quantized: int
 
     def __post_init__(self) -> None:
         """
         Validates that structural and thermal safety thresholds are strictly positive.
 
         Raises:
-            ValueError: If max_rotational_speed or max_compressor_temperature is non-positive.
+            ValueError: If max_rotational_speed or max_exhaust_gas_temperature is non-positive.
 
         Returns:
             None
@@ -300,9 +300,9 @@ class LimitConfig:
                 f"max_rotational_speed must be > 0.0, got {self.max_rotational_speed}"
             )
 
-        if self.max_compressor_temperature <= 0.0:
+        if self.max_exhaust_gas_temperature <= 0.0:
             raise ValueError(
-                f"max_compressor_temperature must be > 0.0, got {self.max_compressor_temperature}"
+                f"max_exhaust_gas_temperature must be > 0.0, got {self.max_exhaust_gas_temperature}"
             )
 
 @dataclass(frozen = True, slots = True)
@@ -524,11 +524,11 @@ class SystemConfig:
         """
         # Cross-validation: Safety limit must exceed ambient condition.
         if (
-            self.limit.max_compressor_temperature
+            self.limit.max_exhaust_gas_temperature
             <= self.ambient.ambient_temperature
         ):
             raise ValueError(
-                f"max_compressor_temperature ({self.limit.max_compressor_temperature} °C) "
+                f"max_exhaust_gas_temperature ({self.limit.max_exhaust_gas_temperature} °C) "
                 f"must be strictly greater than ambient_temperature ({self.ambient.ambient_temperature} °C)"
             )
 
@@ -599,7 +599,7 @@ class ConfigLoader:
                 },
                 "limit": {
                     "max_rotational_speed",
-                    "max_compressor_temperature"
+                    "max_exhaust_gas_temperature"
                 },
                 "synthesis": {
                     "synth_target_period",
@@ -778,14 +778,14 @@ class ConfigLoader:
         # -> Limit.
         MAX_ROTATIONAL_SPEED: float = cfg["limit"]["max_rotational_speed"]
         MAX_ROTATIONAL_SPEED_QUANTIZED: int = quantize_float_partial(MAX_ROTATIONAL_SPEED)
-        MAX_COMPRESSOR_TEMPERATURE: float = cfg["limit"]["max_compressor_temperature"]
-        MAX_COMPRESSOR_TEMPERATURE_QUANTIZED: int = quantize_float_partial(MAX_COMPRESSOR_TEMPERATURE)
+        max_exhaust_gas_temperature: float = cfg["limit"]["max_exhaust_gas_temperature"]
+        max_exhaust_gas_temperature_QUANTIZED: int = quantize_float_partial(max_exhaust_gas_temperature)
 
         limit_cfg = LimitConfig(
             max_rotational_speed = MAX_ROTATIONAL_SPEED,
             max_rotational_speed_quantized = MAX_ROTATIONAL_SPEED_QUANTIZED,
-            max_compressor_temperature = MAX_COMPRESSOR_TEMPERATURE,
-            max_compressor_temperature_quantized = MAX_COMPRESSOR_TEMPERATURE_QUANTIZED
+            max_exhaust_gas_temperature = max_exhaust_gas_temperature,
+            max_exhaust_gas_temperature_quantized = max_exhaust_gas_temperature_QUANTIZED
         )
 
         # -> Synthesis.

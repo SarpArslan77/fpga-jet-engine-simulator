@@ -70,7 +70,7 @@ class ConfigAircraftEngineSimulatorFloating:
         mass_overflow_cooling_gain (float): Airflow cooling coefficient (K_cool) mapping speed to cooling effect [°C / %].
         combustion_base_temperature (float): Active combustion flameholding baseline offset (T_comb_base) [°C].
         max_rotational_speed (float): Maximum threshold for engine speed to avoid structural overspeed failure [%].
-        max_compressor_temperature (float): Maximum threshold for engine temperature to avoid thermal meltdown [°C].
+        max_exhaust_gas_temperature (float): Maximum threshold for engine temperature to avoid thermal meltdown [°C].
     """
     # ------- Simulation. -------
     simulation_step: float
@@ -94,7 +94,7 @@ class ConfigAircraftEngineSimulatorFloating:
 
     # ------- Engine Limits. -------
     max_rotational_speed: float
-    max_compressor_temperature: float
+    max_exhaust_gas_temperature: float
 
 #* ======= Aircraft Engine Simulator =======
 class AircraftEngineSimulatorFloating:
@@ -451,7 +451,7 @@ class AircraftEngineSimulatorFloating:
 
             # Monitors for maximum limit breaches.
             if (current_speed > self._cfg.max_rotational_speed) or \
-                (current_temperature > self._cfg.max_compressor_temperature):
+                (current_temperature > self._cfg.max_exhaust_gas_temperature):
                 is_engine_broken = True
 
             speed_history[i+1] = next_speed

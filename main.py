@@ -175,7 +175,7 @@ if __name__ == "__main__":
             "simulation_step": cfg.simulation.simulation_step,
             "total_simulation_time": cfg.simulation.total_simulation_time,
             "fractional_bit_width": cfg.representation.fractional_bit_width,
-            "max_compressor_temperature": cfg.limit.max_compressor_temperature,
+            "max_exhaust_gas_temperature": cfg.limit.max_exhaust_gas_temperature,
             "smoke_test_duration": cfg.testbench.smoke_test_duration,
             "compressor_stall_test_duration": cfg.testbench.compressor_stall_test_duration,
             "max_thermal_threshold_cross_duration": cfg.testbench.max_thermal_threshold_cross_duration,
@@ -207,7 +207,7 @@ if __name__ == "__main__":
         "PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST": cfg.inertia.pre_calculated_pressure_volume_time_const_quantized,
         "PRE_CALCULATED_THERMAL_TIME_CONST": cfg.inertia.pre_calculated_thermal_time_const_quantized,
         "MAX_ROTATIONAL_SPEED": cfg.limit.max_rotational_speed_quantized,
-        "MAX_COMPRESSOR_TEMPERATURE": cfg.limit.max_compressor_temperature_quantized,
+        "max_exhaust_gas_temperature": cfg.limit.max_exhaust_gas_temperature_quantized,
     }
 
     COCOTB_PARAMETERS = {
@@ -343,7 +343,7 @@ if __name__ == "__main__":
         mass_overflow_cooling_gain = cfg.gain.mass_overflow_cooling_gain,
         combustion_base_temperature = cfg.gain.combustion_base_temperature,
         max_rotational_speed = cfg.limit.max_rotational_speed,
-        max_compressor_temperature = cfg.limit.max_compressor_temperature,
+        max_exhaust_gas_temperature = cfg.limit.max_exhaust_gas_temperature,
     )
     aircraft_engine_simulator_floating = AircraftEngineSimulatorFloating(
         config_aircraft_engine_simulator_floating = config_aircraft_engine_simulator_floating
@@ -377,7 +377,7 @@ if __name__ == "__main__":
         mass_overflow_cooling_gain_quantized = cfg.gain.mass_overflow_cooling_gain_quantized,
         combustion_base_temperature_quantized = cfg.gain.combustion_base_temperature_quantized,
         max_rotational_speed_quantized = cfg.limit.max_rotational_speed_quantized,
-        max_compressor_temperature_quantized = cfg.limit.max_compressor_temperature_quantized,
+        max_exhaust_gas_temperature_quantized = cfg.limit.max_exhaust_gas_temperature_quantized,
         software_results_file_path = SOFTWARE_RESULTS_FILE_PATH
     )
     aircraft_engine_simulator_fixed_point = AircraftEngineSimulatorFixedPoint(

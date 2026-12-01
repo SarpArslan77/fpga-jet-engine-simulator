@@ -35,7 +35,7 @@ module aircraft_engine_simulator_top #(
 
     // -> Engine Limits.
     parameter signed [31:0] MAX_ROTATIONAL_SPEED = `MAX_ROTATIONAL_SPEED, // 110.0%.
-    parameter signed [31:0] MAX_COMPRESSOR_TEMPERATURE = `MAX_COMPRESSOR_TEMPERATURE // 1100.0 *C.
+    parameter signed [31:0] max_exhaust_gas_temperature = `max_exhaust_gas_temperature // 1100.0 *C.
 )(
     // ------- Inputs. -------
     // -> System Signals.
@@ -377,7 +377,7 @@ module aircraft_engine_simulator_top #(
                     mass_overflow_cooling_gain_r <= fault_compressor_stall ? 0 : MASS_OVERFLOW_COOLING_GAIN;
                     combustion_base_temperature_r <= COMBUSTION_BASE_TEMPERATURE;
 
-                    if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > MAX_COMPRESSOR_TEMPERATURE)) is_engine_broken_r <= 1;
+                    if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > max_exhaust_gas_temperature)) is_engine_broken_r <= 1;
                 end
 
                 STATE_EMERGENCY: begin
@@ -413,7 +413,7 @@ module aircraft_engine_simulator_top #(
 
             STATE_RUNNING: begin
                 // Passes normal operational fuel flow and actual gain coefficients.
-                if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > MAX_COMPRESSOR_TEMPERATURE)) next_state = STATE_EMERGENCY;
+                if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > max_exhaust_gas_temperature)) next_state = STATE_EMERGENCY;
             end
 
             STATE_EMERGENCY: begin

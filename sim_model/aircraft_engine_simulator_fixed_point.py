@@ -91,7 +91,7 @@ class ConfigAircraftEngineSimulatorFixedPoint:
         mass_overflow_cooling_gain_quantized (int): Quantized airflow cooling coefficient (K_cool) mapping speed to cooling [Raw LSBs].
         combustion_base_temperature_quantized (int): Quantized active combustion base temperature offset (T_comb_base) [Raw LSBs].
         max_rotational_speed_quantized (int): Quantized safety limit for engine overspeed failures [Raw LSBs].
-        max_compressor_temperature_quantized (int): Quantized safety limit for engine thermal meltdown failures [Raw LSBs].
+        max_exhaust_gas_temperature_quantized (int): Quantized safety limit for engine thermal meltdown failures [Raw LSBs].
         software_results_file_path (Path): Filesystem path directory used to export reference verification datasets.
     """
     # ------- Data Representation. -------
@@ -115,7 +115,7 @@ class ConfigAircraftEngineSimulatorFixedPoint:
 
     # ------- Engine Limits. -------
     max_rotational_speed_quantized: int
-    max_compressor_temperature_quantized: int
+    max_exhaust_gas_temperature_quantized: int
 
     # ------- Path. -------
     software_results_file_path: Path
@@ -455,7 +455,7 @@ class AircraftEngineSimulatorFixedPoint:
 
             # Monitors for maximum limit breaches.
             if (current_speed > self._cfg.max_rotational_speed_quantized) or \
-                (current_temperature > self._cfg.max_compressor_temperature_quantized):
+                (current_temperature > self._cfg.max_exhaust_gas_temperature_quantized):
                 is_engine_broken = True
 
             speed_history[i+1] = next_speed

@@ -63,7 +63,7 @@ class ConfigEngineTester:
         simulation_step (float): Discrete integration step size (dt) in seconds [s].
         total_simulation_time (float): Total physical duration of the reference verification cycle [s].
         fractional_bit_width (int): Number of fractional bits used in fixed-point representation.
-        max_compressor_temperature (int): Maximum safe temperature limit before emergency trip [°C].
+        max_exhaust_gas_temperature (int): Maximum safe temperature limit before emergency trip [°C].
         smoke_test_duration (float): Physical simulation duration for the sanity smoke test [s].
         compressor_stall_test_duration (float): Pre-fault run duration for compressor stall test [s].
         max_thermal_threshold_cross_duration (float): Maximum timeout duration for thermal trip [s].
@@ -88,7 +88,7 @@ class ConfigEngineTester:
     fractional_bit_width: int
 
     # ------- Engine. -------
-    max_compressor_temperature: int
+    max_exhaust_gas_temperature: int
 
     smoke_test_duration: float
     compressor_stall_test_duration: float
@@ -528,7 +528,7 @@ class EngineTester:
         1. Resets and ignites the engine, commanding high military fuel flow (90 kg/h).
         2. Allows the engine to stabilize into a steady running state.
         3. Writes to the fault-injection register asserting Bit 0 (fault_compressor_stall, K_cool -> 0).
-        4. Monitors real-time exhaust gas temperature until it breaches max_compressor_temperature.
+        4. Monitors real-time exhaust gas temperature until it breaches max_exhaust_gas_temperature.
         5. Reads the status register and verifies the supervisory FSM entered the EMERGENCY trip state.
 
         Args:
@@ -640,7 +640,7 @@ class EngineTester:
             read_temperature_value_scaled: float = read_temperature_value_s16 / (1 << self._cfg.fractional_bit_width)
 
             # Checks red-temperature value is greater then thermal limit.
-            if (read_temperature_value_scaled > self._cfg.max_compressor_temperature):
+            if (read_temperature_value_scaled > self._cfg.max_exhaust_gas_temperature):
                 is_thermal_threshold_crossed = True
 
                 dut._log.info(msg = f"Thermal limit reached: {read_temperature_value_scaled}")
