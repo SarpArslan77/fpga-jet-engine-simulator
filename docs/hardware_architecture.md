@@ -55,11 +55,13 @@ The engine core is partitioned into three discrete pipelined processing stages c
 
 A 4-state synchronous FSM governs engine ignition, active operation, emergency fuel cutoff, and reset recovery on every `clk_en_1ms` tick:
 
+![Supervisory FSM State Transition Diagram](assets/fsm.svg)
+
 | State | Entry Condition | Datapath Behavior |
 | :--- | :--- | :--- |
 | **`STATE_IDLE`** | Synchronous reset (`rst`) or `restart_engine` from `SHUTDOWN` | Fuel flow forced to `0`; `is_engine_broken_r` cleared; `combustion_base_temperature_r` = `0`. |
 | **`STATE_RUNNING`** | `start_engine` asserted in `IDLE` | Passes `fuel_flow_cmd`, active gains ($K_N, K_P, K_{\text{heat}}, K_{\text{cool}}$), and `COMBUSTION_BASE_TEMPERATURE`. If `fault_compressor_stall` is active, $K_{\text{cool}} \rightarrow 0$. |
-| **`STATE_EMERGENCY`** | Overspeed ($N > 110\%$) or Thermal Runaway ($EGT > 600^\circ\text{C}$) | Latches `is_engine_broken_r <= 1`; forces `fuel_flow = 0`, all gains `= 0`, and `combustion_base_temperature_r = 0` so the engine cools to $T_{\text{amb}}$. |
+| **`STATE_EMERGENCY`** | Overspeed ($N > 110\%$) or Thermal Runaway ($EGT > 720^\circ\text{C}$) | Latches `is_engine_broken_r <= 1`; forces `fuel_flow = 0`, all gains `= 0`, and `combustion_base_temperature_r = 0` so the engine cools to $T_{\text{amb}}$. |
 | **`STATE_SHUTDOWN`** | Spool speed decays to `0` in `EMERGENCY` | Holds fuel flow at `0` until `restart_engine` is commanded via AXI4-Lite. |
 
 ---

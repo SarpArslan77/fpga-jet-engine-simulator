@@ -7,7 +7,7 @@ from pathlib import Path
 def generate_verilog_header_file(
         file_name: str,
         parameters: dict[str, int],
-        verilog_header_file_dir_path: Path    
+        verilog_header_file_dir_path: Path
 ) -> None:
     """
     Generates an auto-generated synthesizable Verilog include header file (.vh).
@@ -50,7 +50,7 @@ def generate_verilog_header_file(
         [
             "",
             f"`endif // {guard_file_name}\n"
-        ]    
+        ]
     )
 
     # Saves the file.
