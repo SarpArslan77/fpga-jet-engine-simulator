@@ -67,6 +67,7 @@ class ConfigEngineTester:
         smoke_test_duration (float): Physical simulation duration for the sanity smoke test [s].
         compressor_stall_test_duration (float): Pre-fault run duration for compressor stall test [s].
         max_thermal_threshold_cross_duration (float): Maximum timeout duration for thermal trip [s].
+        axi_decoupled_delay_cycles (int): Deliberate bus clock cycle delay injected between decoupled write address (AW) and write data (W) phases [clock cycles].
     """
 
     # ------- Address Map Offsets. -------
@@ -93,6 +94,7 @@ class ConfigEngineTester:
     smoke_test_duration: float
     compressor_stall_test_duration: float
     max_thermal_threshold_cross_duration: float
+    axi_decoupled_delay_cycles: int
 
 #* ======= Aircraft Engine Tester =======
 class EngineTester:
@@ -252,18 +254,6 @@ class EngineTester:
             )
 
         return axil_master
-
-    async def _reset_axi_master_wires(
-            self,
-            dut: Any
-    ) -> None:
-        # Returns the master-driven axi wires back to their idle state and waits 1 clock cycle.
-        await RisingEdge(dut.s_axi_aclk)
-        dut.s_axi_bready.value = 1
-        dut.s_axi_awvalid.value = 0
-        dut.s_axi_wvalid.value = 0
-        dut.s_axi_wstrb.value = 0
-        await RisingEdge(dut.s_axi_aclk)
 
     # ------- The Smoke Test. -------
     async def run_smoke_test(
@@ -659,8 +649,137 @@ class EngineTester:
         # Verifies 'irq' pin is actively asserting high to alert the CPU.
         assert (dut.irq.value == 1), \
             "IRQ pin must be asserted high when engine is broken!"
-        dut._log.info(msg = f"Emergency hardware IRQ verified asserted high!")
+        dut._log.info(msg = "Emergency hardware IRQ verified asserted high!")
 
+    # ------- The Decoupled AXI4-Lite Write Test. -------
+    async def _reset_axi_master_wires(
+            self,
+            dut: Any
+    ) -> None:
+        # Returns the master-driven axi wires back to their idle state and waits 1 clock cycle.
+        await RisingEdge(dut.s_axi_aclk)
+
+        dut.s_axi_bready.value = 1
+        dut.s_axi_awvalid.value = 0
+        dut.s_axi_wvalid.value = 0
+        dut.s_axi_wstrb.value = 0
+
+        await RisingEdge(dut.s_axi_aclk)
+
+    async def __drive_aw_channel(
+            self,
+            dut: Any,
+            addr: int
+    ) -> None:
+        dut.s_axi_awvalid.value = 1
+        dut.s_axi_awaddr.value = addr
+
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_awready.value == 1):
+                dut.s_axi_awvalid.value = 0
+                break
+
+    async def __drive_w_channel(
+            self,
+            dut: Any,
+            data: int,
+            wstrb: int = 0xF
+    ) -> None:
+        dut.s_axi_wvalid.value = 1
+        dut.s_axi_wdata.value = data
+        dut.s_axi_wstrb.value = wstrb
+
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_wready.value == 1):
+                dut.s_axi_wvalid.value = 0
+                break
+
+    async def __await_b_response(
+            self,
+            dut: Any
+    ) -> None:
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_bvalid.value == 1):
+                break
+
+        assert (dut.s_axi_bvalid.value == 1), \
+            f"Expected active write response handshake (bvalid == 1), got {dut.s_axi_bvalid.value}"
+
+        assert (dut.s_axi_bresp.value == 0), \
+            f"Slave returned an error status response instead of OKAY (0b00): {dut.s_axi_bresp.value}"
+
+    async def _run_aw_before_w_scenario(
+            self,
+            dut: Any,
+            addr: int,
+            data: int,
+            wstrb: int = 0xF
+    ) -> None:
+        await self.__drive_aw_channel(
+            dut = dut,
+            addr = addr
+        )
+
+        # Injects deliberate clock cycle delay between address and data phases.
+        for _ in range(self._cfg.axi_decoupled_delay_cycles):
+            await RisingEdge(dut.s_axi_aclk)
+            assert (dut.s_axi_wvalid.value == 0), \
+                f"Write data valid flag prematurely asserted during decoupled delay phase: {dut.s_axi_wvalid.value}"
+
+        # Drives write data payload and byte enables.
+        await self.__drive_w_channel(
+            dut = dut,
+            data = data,
+            wstrb = wstrb
+        )
+
+        # Awaits write response handshake from slave and verifies bus response.
+        await self.__await_b_response(dut = dut)
+
+        # Verifies transaction signals.
+        assert (dut.s_axi_awaddr.value == addr), \
+            f"Write address mismatch! Expected 0x{addr:02X}, got 0x{int(dut.s_axi_awaddr.value):02X}"
+
+        assert (dut.s_axi_wdata.value == data), \
+            f"Write data mismatch! Expected {data} LSBs, got {int(dut.s_axi_wdata.value)} LSBs"
+
+    async def _run_w_before_aw_scenario(
+            self,
+            dut: Any,
+            data: int,
+            wstrb: int,
+            addr: int
+    ) -> None:
+        await self.__drive_w_channel(
+            dut = dut,
+            data = data,
+            wstrb = wstrb
+        )
+
+        # Injects deliberate clock cycle delay between data and address phases.
+        for _ in range(self._cfg.axi_decoupled_delay_cycles):
+            await RisingEdge(dut.s_axi_aclk)
+            assert (dut.s_axi_awvalid.value == 0), \
+                f"Write address valid flag prematurely asserted during decoupled delay phase: {dut.s_axi_awvalid.value}"
+
+        # Drives write address and byte enables.
+        await self.__drive_aw_channel(
+            dut = dut,
+            addr = addr
+        )
+
+        # Awaits write response handshake from slave and verifies bus response.
+        await self.__await_b_response(dut = dut)
+
+        # Verifies transaction signals.
+        assert (dut.s_axi_wdata.value == data), \
+            f"Write data mismatch! Expected {data} LSBs, got {int(dut.s_axi_wdata.value)}"
+
+        assert (dut.s_axi_awaddr.value == addr), \
+            f"Write address mismatch! Expected 0x{addr:02X}, got {int(dut.s_axi_awaddr.value):02X}"
 
     async def run_decoupled_axi_write_test(
             self,
@@ -715,108 +834,24 @@ class EngineTester:
         await self._reset_axi_master_wires(dut = dut)
 
         # -> Scenario A: Address First, Data Later.
-        dut.s_axi_awvalid.value = 1
-        dut.s_axi_awaddr.value = self._cfg.addr_fuel_flow_cmd
-
-        # Awaits address channel handshake.
-        while True:
-            await RisingEdge(dut.s_axi_aclk)
-            if (dut.s_axi_awready.value == 1):
-                dut.s_axi_awvalid.value = 0
-                break
-
-        # Injects deliberate clock cycle delay between address and data phases.
-        write_data_valid_delay: int = 3
-        for _ in range(write_data_valid_delay):
-            await RisingEdge(dut.s_axi_aclk)
-            assert (dut.s_axi_wvalid.value == 0), \
-                f"Write data valid flag prematurely asserted during decoupled delay phase: {dut.s_axi_wvalid.value}"
-
-        # Drives write data payload and byte enables.
-        fuel_cmd_s_fbw: int = 40 << self._cfg.fractional_bit_width
-        dut.s_axi_wvalid.value = 1
-        dut.s_axi_wdata.value = fuel_cmd_s_fbw
-        dut.s_axi_wstrb.value = 0xF
-
-        # Awaits data channel handshake.
-        while True:
-            await RisingEdge(dut.s_axi_aclk)
-            if (dut.s_axi_wready.value == 1):
-                dut.s_axi_wvalid.value = 0
-                break
-
-        # Awaits write response handshake from slave.
-        while True:
-            await RisingEdge(dut.s_axi_aclk)
-            if (dut.s_axi_bvalid.value == 1):
-                break
-
-        # Verifies bus response and transaction signals.
-        assert (dut.s_axi_bvalid.value == 1), \
-            f"Expected active write response handshake (bvalid == 1), got {dut.s_axi_bvalid.value}"
-
-        assert (dut.s_axi_bresp.value == 0), \
-            f"Slave returned an error status response instead of OKAY (0b00): {dut.s_axi_bresp.value}"
-
-        assert (dut.s_axi_awaddr.value == self._cfg.addr_fuel_flow_cmd), \
-            f"Write address mismatch! Expected 0x{self._cfg.addr_fuel_flow_cmd:02X}, got 0x{int(dut.s_axi_awaddr.value):02X}"
-
-        assert (dut.s_axi_wdata.value == fuel_cmd_s_fbw), \
-            f"Write data mismatch! Expected {fuel_cmd_s_fbw} LSBs, got {int(dut.s_axi_wdata.value)} LSBs"
+        await self._run_aw_before_w_scenario(
+            dut = dut,
+            addr = self._cfg.addr_fuel_flow_cmd,
+            delay_cycles = 3, #TODO Should this be hardcoded? How is exactly 3 defined.
+            data = (40 << self._cfg.fractional_bit_width),
+            wstrb = 0xF
+        )
 
         # -> Scenario B: Data First, Address Later.
         await self._reset_axi_master_wires(dut = dut)
 
-        dut.s_axi_wvalid.value = 1
-
-        fuel_cmd_s_fbw: int = 60 << self._cfg.fractional_bit_width
-        dut.s_axi_wdata.value = fuel_cmd_s_fbw
-
-        dut.s_axi_wstrb.value = 0xF
-
-        # Awaits data channel handshake.
-        while True:
-            await RisingEdge(dut.s_axi_aclk)
-            if (dut.s_axi_wready.value == 1):
-                dut.s_axi_wvalid.value = 0
-                break
-
-        # Injects deliberate clock cycle delay between data and address phases.
-        write_address_valid_delay: int = 3
-        for _ in range(write_address_valid_delay):
-            await RisingEdge(dut.s_axi_aclk)
-            assert (dut.s_axi_awvalid.value == 0), \
-                f"Write address valid flag prematurely asserted during decoupled delay phase: {dut.s_axi_awvalid.value}"
-
-        # Drives write address and byte enables.
-        dut.s_axi_awvalid.value = 1
-        dut.s_axi_awaddr.value = self._cfg.addr_fuel_flow_cmd
-
-        # Awaits address channel handshake.
-        while True:
-            await RisingEdge(dut.s_axi_aclk)
-            if (dut.s_axi_awready.value == 1):
-                dut.s_axi_awvalid.value = 0
-                break
-
-        # Awaits write response handshake from slave.
-        while True:
-            await RisingEdge(dut.s_axi_aclk)
-            if (dut.s_axi_bvalid.value == 1):
-                break
-
-        # Verifies bus response and transaction signals.
-        assert (dut.s_axi_bvalid.value == 1), \
-            f"Expected active write response handshake (bvalid == 1), got {dut.s_axi_bvalid.value}"
-
-        assert (dut.s_axi_bresp.value == 0), \
-            f"Slave returned an error status response instead of OKAY (0b00): {dut.s_axi_bresp.value}"
-
-        assert (dut.s_axi_wdata.value == fuel_cmd_s_fbw), \
-            f"Write data mismatch! Expected {fuel_cmd_s_fbw} LSBs, got {int(dut.s_axi_wdata.value)}"
-
-        assert (dut.s_axi_awaddr.value == self._cfg.addr_fuel_flow_cmd), \
-            f"Write address mismatch! Expected 0x{self._cfg.addr_fuel_flow_cmd:02X}, got {int(dut.s_axi_awaddr.value):02X}"
+        await self._run_w_before_aw_scenario(
+            dut = dut,
+            data = (60 << self._cfg.fractional_bit_width),
+            wstrb = 0xF,
+            delay_cycles = 3, #TODO UP TODO
+            addr = self._cfg.addr_fuel_flow_cmd
+        )
 
 #* ======= Helper Functions =======
 # ------- JSON Loader. -------

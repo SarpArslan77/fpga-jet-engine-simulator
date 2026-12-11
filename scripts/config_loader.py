@@ -411,27 +411,31 @@ class RegisterConfig:
 @dataclass(frozen = True, slots = True)
 class TestbenchConfig:
     """
-    Configuration parameters governing duration limits for Cocotb hardware-in-the-loop tests.
+    Configuration parameters governing duration limits and timing bounds for Cocotb HIL tests.
 
-    Defines execution intervals and timeout bounds for functional sanity checks,
-    aerodynamic stall fault injection, and thermal runaway monitoring.
+    Defines execution intervals, timeout bounds, and bus protocol stagger delays for
+    functional sanity checks, aerodynamic stall fault injection, thermal runaway monitoring,
+    and decoupled AXI4-Lite handshake verification.
 
     Attributes:
         smoke_test_duration (float): Physical simulation run duration for smoke testing in seconds [s].
         compressor_stall_test_duration (float): Pre-fault run duration for stall injection in seconds [s].
         max_thermal_threshold_cross_duration (float): Maximum allowed timeout duration for thermal trip [s].
+        axi_decoupled_delay_cycles (int): Deliberate bus clock cycle delay injected between decoupled
+            write address (AW) and write data (W) phases [clock cycles].
     """
     smoke_test_duration: float
     compressor_stall_test_duration: float
     max_thermal_threshold_cross_duration: float
+    axi_decoupled_delay_cycles: int
 
     def __post_init__(self) -> None:
         """
-        Validates that all testbench execution durations are strictly positive.
+        Validates that all testbench execution durations and cycle delays are strictly positive.
 
         Raises:
-            ValueError: If smoke_test_duration, compressor_stall_test_duration, or
-                max_thermal_threshold_cross_duration is non-positive.
+            ValueError: If smoke_test_duration, compressor_stall_test_duration,
+                max_thermal_threshold_cross_duration, or axi_decoupled_delay_cycles is non-positive.
 
         Returns:
             None
@@ -449,6 +453,11 @@ class TestbenchConfig:
         if self.max_thermal_threshold_cross_duration <= 0.0:
             raise ValueError(
                 f"max_thermal_threshold_cross_duration must be positive, got {self.max_thermal_threshold_cross_duration}"
+            )
+
+        if self.axi_decoupled_delay_cycles <= 0:
+            raise ValueError(
+                f"axi_decoupled_delay_cycles must be positive, got {self.axi_decoupled_delay_cycles}"
             )
 
 @dataclass(frozen = True, slots = True)
@@ -618,7 +627,8 @@ class ConfigLoader:
                 "testbench": {
                     "smoke_test_duration",
                     "compressor_stall_test_duration",
-                    "max_thermal_threshold_cross_duration"
+                    "max_thermal_threshold_cross_duration",
+                    "axi_decoupled_delay_cycles"
                 },
                 "calibration": {
                     "cooling_ratio"
@@ -809,7 +819,8 @@ class ConfigLoader:
         testbench_cfg = TestbenchConfig(
             smoke_test_duration = cfg["testbench"]["smoke_test_duration"],
             compressor_stall_test_duration = cfg["testbench"]["compressor_stall_test_duration"],
-            max_thermal_threshold_cross_duration = cfg["testbench"]["max_thermal_threshold_cross_duration"]
+            max_thermal_threshold_cross_duration = cfg["testbench"]["max_thermal_threshold_cross_duration"],
+            axi_decoupled_delay_cycles = cfg["testbench"]["axi_decoupled_delay_cycles"]
         )
 
         # -> Calibration.
