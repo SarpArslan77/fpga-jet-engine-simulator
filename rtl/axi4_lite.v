@@ -115,7 +115,6 @@ module axi4_lite #(
     localparam [7:0] ADDR_PRESSURE = 8'h10; // Compressor Pressure.
     localparam [7:0] ADDR_TEMPERATURE = 8'h14; // Exhaust Gas Temperature.
     localparam [7:0] ADDR_FAULT_INJECTION = 8'h18; // Intentional Internal Parameter Altercation.
-    localparam [7:0] ADDR_INTERRUPT = 8'h1C; // Interrupt.
 
     // ------- Registers. -------
     // -> Address.
@@ -131,15 +130,6 @@ module axi4_lite #(
     reg [3:0] latched_wstrb;
 
     // ------- Wires. -------
-    // Sinks unreferenced AXI address bits and protection qualifiers.
-    wire _unused_axi = &{
-        1'b0,
-        s_axi_awaddr[TOTAL_BIT_WIDTH-1:8],
-        s_axi_awprot,
-        s_axi_araddr[TOTAL_BIT_WIDTH-1:8],
-        s_axi_arprot
-    };
-
     // -> AXI4-Lite.
     // An adress/data is available, if it was already latched or is handshaking right now.
     wire aw_handshake = s_axi_awvalid && s_axi_awready;
@@ -152,6 +142,16 @@ module axi4_lite #(
     wire [TOTAL_BIT_WIDTH-1:0] write_addr = aw_received ? latched_awaddr : s_axi_awaddr;
     wire [TOTAL_BIT_WIDTH-1:0] write_data = w_received ? latched_wdata : s_axi_wdata;
     wire [3:0] write_strb = w_received ? latched_wstrb : s_axi_wstrb;
+
+    // Sinks unreferenced AXI address bits and protection qualifiers.
+    wire _unused_axi = &{
+        1'b0,
+        s_axi_awaddr[TOTAL_BIT_WIDTH-1:8],
+        write_addr[TOTAL_BIT_WIDTH-1:8],
+        s_axi_awprot,
+        s_axi_araddr[TOTAL_BIT_WIDTH-1:8],
+        s_axi_arprot
+    };
 
     // ------- Assignments. -------
     assign start_engine = control_reg[0]; // Starts the engine.
