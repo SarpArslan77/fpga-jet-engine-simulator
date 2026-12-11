@@ -1,5 +1,5 @@
 
-//* rtl/axi4_lite.v
+//* rtl/engine/axi4_lite.v
 
 //* The 'VALID' / 'READY' Handshake:
 // Every AXI channel transfers data using a two-way handshake. A transfer

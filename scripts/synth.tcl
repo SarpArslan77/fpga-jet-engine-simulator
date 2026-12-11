@@ -9,7 +9,7 @@
 # -> Creating Variables 'set' and Reading Variables '$'
 # -> Square Brackets '[]' Mean 'Run This Sub-Command First'
 # -> Double Quotes ' " ' vs. Curly Braces '{}':
-#       - Double Quotes ' "..." ': Allow variables '$' and commands '[]' 
+#       - Double Quotes ' "..." ': Allow variables '$' and commands '[]'
 #           to be evaluated inside.
 #       - Curly Braces '{}': Completely raw literal text, blocks any evaluation.
 
@@ -29,7 +29,7 @@ file mkdir $OUTPUT_DIR
 
 #? read_verilog: Parses data into its in-memory database.
 # Adds all the RTL source files.
-read_verilog [glob "$MAIN_DIR/rtl/*.v"]
+read_verilog [glob "$MAIN_DIR/rtl/engine/*.v"]
 
 #? synth_design: Core synthesis engine.
 #? -top: Tells Vivado which module is the master root.
@@ -37,7 +37,7 @@ read_verilog [glob "$MAIN_DIR/rtl/*.v"]
 #? -mode out_of_context: Tells Vivado: "Do not attach physical package pins".
 #? -include_dirs: Passes additional search directories.
 # Synthesizes in Out-of-Context mode.
-synth_design -top $TOP_MODULE -part $PART -mode out_of_context -include_dirs "$MAIN_DIR/rtl"
+synth_design -top $TOP_MODULE -part $PART -mode out_of_context -include_dirs "$MAIN_DIR/rtl/engine"
 
 # Reads the target period from command-line arguments (defaults to 10.0).
 if { $argc > 0 } {

@@ -1,5 +1,5 @@
 
-//* rtl/aircraft_engine_simulator_top.v
+//* rtl/engine/aircraft_engine_simulator_top.v
 
 //* ======= Included Scripts =======
 `include "top_module_params.vh"
