@@ -115,15 +115,43 @@ module axi4_lite #(
     localparam [7:0] ADDR_PRESSURE = 8'h10; // Compressor Pressure.
     localparam [7:0] ADDR_TEMPERATURE = 8'h14; // Exhaust Gas Temperature.
     localparam [7:0] ADDR_FAULT_INJECTION = 8'h18; // Intentional Internal Parameter Altercation.
+    localparam [7:0] ADDR_INTERRUPT = 8'h1C; // Interrupt.
 
     // ------- Registers. -------
+    // -> Address.
     reg [TOTAL_BIT_WIDTH-1:0] control_reg;
     reg [TOTAL_BIT_WIDTH-1:0] fuel_flow_cmd_reg;
     reg [TOTAL_BIT_WIDTH-1:0] fault_injection_reg;
 
+    // -> AXI.
+    reg aw_received;
+    reg [TOTAL_BIT_WIDTH-1:0] latched_awaddr;
+    reg w_received;
+    reg [TOTAL_BIT_WIDTH-1:0] latched_wdata;
+    reg [3:0] latched_wstrb;
+
     // ------- Wires. -------
     // Sinks unreferenced AXI address bits and protection qualifiers.
-    wire _unused_axi = &{1'b0, s_axi_awaddr[TOTAL_BIT_WIDTH-1:8], s_axi_awprot, s_axi_araddr[TOTAL_BIT_WIDTH-1:8], s_axi_arprot};
+    wire _unused_axi = &{
+        1'b0,
+        s_axi_awaddr[TOTAL_BIT_WIDTH-1:8],
+        s_axi_awprot,
+        s_axi_araddr[TOTAL_BIT_WIDTH-1:8],
+        s_axi_arprot
+    };
+
+    // -> AXI4-Lite.
+    // An adress/data is available, if it was already latched or is handshaking right now.
+    wire aw_handshake = s_awi_awvalid && s_axi_awready;
+    wire w_handshake = s_axi_wvalid && s_axi_wready;
+
+    wire addr_available = aw_received || aw_handshake;
+    wire data_available = w_received || w_handshake;
+
+    // Selects live bus if handshaking right now, otherwise use stored values.
+    wire [TOTAL_BIT_WIDTH-1:0] write_addr = aw_received ? latched_awaddr : s_axi_awaddr;
+    wire [TOTAL_BIT_WIDTH-1:0] write_data = w_received ? latched_wdata : s_axi_wdata;
+    wire [3:0] write_strb = w_received ? latched_wstrb : s_axi_wstrb;
 
     // ------- Assignments. -------
     assign start_engine = control_reg[0]; // Starts the engine.
@@ -143,61 +171,86 @@ module axi4_lite #(
             s_axi_awready <= 0;
             s_axi_wready <= 0;
             s_axi_bvalid <= 0;
-
             s_axi_bresp <= 2'b00;
+
+            aw_received <= 0;
+            w_received <= 0;
+
+            latched_awaddr <= 0;
+            latched_wdata <= 0;
+            latched_wstrb <= 0;
 
             control_reg <= 0;
             fuel_flow_cmd_reg <= 0;
             fault_injection_reg <= 0;
         end
         else begin
-            // Idle: Slave is ready to accept data from master.
+            // -> Handshake and Latch Collection.
+            // Manages address (AW) channel.
             if (!s_axi_bvalid) begin
-                if (s_axi_awvalid && s_axi_wvalid) begin
+                if (!addr_available) begin
                     s_axi_awready <= 1;
+
+                    if (s_axi_awvalid) begin
+                        latched_awaddr <= s_axi_awaddr;
+                        aw_received <= 1;
+                        s_axi_awready <= 0;
+                    end
+                end
+                else s_axi_awready <= 0;
+
+                // Manages data (W) channel.
+                if (!data_available) begin
                     s_axi_wready <= 1;
 
-                    // Assumes slave's writing operation is successfull (if not, will be overwritten in case statements).
-                    s_axi_bresp <= 2'b00;
-
-                    case (s_axi_awaddr[7:0])
-                        ADDR_CONTROL: begin
-                            for(i = 0; i < 4; i = i + 1) begin
-                                if (s_axi_wstrb[i]) control_reg[(i*8) +: 8] <= s_axi_wdata[(i*8) +: 8];
-                            end
-                        end
-
-                        ADDR_FUEL_FLOW_COMMAND: begin
-                            for(i = 0; i < 4; i = i + 1) begin
-                                if (s_axi_wstrb[i]) fuel_flow_cmd_reg[(i*8) +: 8] <= s_axi_wdata[(i*8) +: 8];
-                            end
-                        end
-
-                        ADDR_FAULT_INJECTION: begin
-                            for(i = 0; i < 4; i = i + 1) begin
-                               if (s_axi_wstrb[i]) fault_injection_reg[(i*8) +: 8] <= s_axi_wdata[(i*8) +: 8];
-                            end
-                        end
-
-                        // Read-only or unmapped addresses.
-                        default: s_axi_bresp <= 2'b10;
-                    endcase
-
-                    s_axi_bvalid <= 1;
+                    if (s_axi_wvalid) begin
+                        latched_wdata <= s_axi_wdata;
+                        latched_wstrb <= s_axi_wstrb;
+                        w_received <= 1;
+                        s_axi_wready <= 0;
+                    end
                 end
-                else begin
-                    s_axi_awready <= 0;
-                    s_axi_wready <= 0;
-                end
+                else s_axi_wready <= 0;
             end
-            // Slave is waiting for a response from master.
             else begin
                 s_axi_awready <= 0;
                 s_axi_wready <= 0;
-
-                // If master acknowledges recept, signals transaction completion.
-                if (s_axi_bready) s_axi_bvalid <= 0;
             end
+
+            // -> Execution and Response Generation.
+            // When both address and data are available, commits the write.
+            if (!s_axi_bvalid && addr_available && data_available) begin
+                aw_received <= 0;
+                w_received <= 0;
+                s_axi_bvalid <= 1;
+                s_axi_bresp <= 2'b00;
+
+                case (write_addr[7:0])
+                    ADDR_CONTROL: begin
+                        for (i = 0; i < 4; i = i + 1) begin
+                            if (write_strb[i]) control_reg[(8*i) +: 8] <= write_data[(8*i) +: 8];
+                        end
+                    end
+
+                    ADDR_FUEL_FLOW_COMMAND: begin
+                        for (i = 0; i < 4; i = i + 1) begin
+                            if (write_strb[i]) fuel_flow_cmd_reg[(8*i) +: 8] <= write_data[(8*i) +: 8];
+                        end
+                    end
+
+                    ADDR_FAULT_INJECTION: begin
+                        for (i = 0; i < 4; i = i + 1) begin
+                            if (write_strb[i]) fault_injection_reg[(8*i) +: 8] <= write_data[(8*i) +: 8];
+                        end
+                    end
+
+                    // Read-only or unmapped addresses.
+                    default: s_axi_bresp <= 2'b10;
+                endcase
+            end
+
+            // -> Response Acknowledgment.
+            if (s_axi_bvalid && s_axi_bready) s_axi_bvalid <= 0;
         end
     end
 
