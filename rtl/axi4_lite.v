@@ -186,29 +186,27 @@ module axi4_lite #(
         end
         else begin
             // -> Handshake and Latch Collection.
-            // Manages address (AW) channel.
             if (!s_axi_bvalid) begin
-                if (!addr_available) begin
-                    s_axi_awready <= 1;
-
-                    if (s_axi_awvalid) begin
+                // Manages address (AW) channel.
+                if (!aw_received) begin
+                    if (s_axi_awvalid && s_axi_awready) begin
                         latched_awaddr <= s_axi_awaddr;
                         aw_received <= 1;
                         s_axi_awready <= 0;
                     end
+                    else s_axi_awready <= 1;
                 end
                 else s_axi_awready <= 0;
 
                 // Manages data (W) channel.
-                if (!data_available) begin
-                    s_axi_wready <= 1;
-
-                    if (s_axi_wvalid) begin
+                if (!w_received) begin
+                    if (s_axi_wvalid && s_axi_wready) begin
                         latched_wdata <= s_axi_wdata;
                         latched_wstrb <= s_axi_wstrb;
                         w_received <= 1;
                         s_axi_wready <= 0;
                     end
+                    else s_axi_wready <= 1;
                 end
                 else s_axi_wready <= 0;
             end
