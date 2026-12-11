@@ -186,6 +186,7 @@ if __name__ == "__main__":
             "smoke_test_duration": cfg.testbench.smoke_test_duration,
             "compressor_stall_test_duration": cfg.testbench.compressor_stall_test_duration,
             "max_thermal_threshold_cross_duration": cfg.testbench.max_thermal_threshold_cross_duration,
+            "axi_decoupled_delay_cycles": cfg.testbench.axi_decoupled_delay_cycles
         }
     }
 
