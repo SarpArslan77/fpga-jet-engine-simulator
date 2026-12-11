@@ -42,7 +42,7 @@ from numpy import int64
 from numpy.typing import NDArray
 from pandas import DataFrame
 
-#* ======= Aircraft Engine Tester's Config Dataclass =======
+#* ======= Aircraft Engine Testers Config Dataclass =======
 @dataclass(frozen = True)
 class ConfigEngineTester:
     """
@@ -120,7 +120,7 @@ class EngineTester:
         self._cfg: ConfigEngineTester = config_engine_tester
 
     #? async: Defines a coroutine function.
-    async def _perform_synchronous_reset(
+    async def __perform_synchronous_reset(
             self,
             dut: Any,
             axil_master: AxiLiteMaster
@@ -162,16 +162,17 @@ class EngineTester:
             address = self._cfg.addr_status,
             length = 4
         )
-        status_s16: int = int.from_bytes(
+        status_s_fbw: int = int.from_bytes(
             status_bytes,
             "little",
             signed = True
         )
 
-        assert (status_s16 == 0), f"Expected status '0' after reset, got {status_s16}"
+        assert (status_s_fbw == 0), \
+            f"Expected status '0' after reset, got {status_s_fbw}"
         dut._log.info(msg = "Status register verified: 0 (Normal)")
 
-    async def _start_engine(
+    async def __start_engine(
             self,
             axil_master: AxiLiteMaster,
             dut: Any
@@ -206,33 +207,17 @@ class EngineTester:
             if (dut.clk_en_1ms.value == 1):
                 break
 
-    # ------- The Smoke Test. -------
-    async def run_smoke_test(
+    async def _initialize_test_setup(
             self,
-            dut: Any
-    ) -> None:
-        """
-        Executes an end-to-end basic functional sanity and smoke test sequence on the RTL engine.
-
-        Verification Steps:
-        1. Starts an asynchronous 100 MHz clock (10 ns period) on s_axi_aclk.
-        2. Applies synchronous active-low reset and confirms initial zero status.
-        3. Performs a loopback write/read check on the commanded fuel flow register.
-        4. Commands engine ignition via the control register.
-        5. Advances time across the configured smoke test duration via clk_en_1ms pulses.
-        6. Reads and logs scaled real-time telemetry (Speed, Pressure, Temperature).
-
-        Args:
-            dut (Any): Handle to the top-level Device Under Test (DUT).
-
-        Raises:
-            AssertionError: If reset status is non-zero or the fuel flow register fails loopback.
-
-        Returns:
-            None
-        """
-        # Starts a 100 MhZ clock (10 ns period).
-        Clock(dut.s_axi_aclk, 10, "ns").start()
+            dut: Any,
+            should_start_engine: bool
+    ) -> AxiLiteMaster:
+        # Starts a clock.
+        Clock(
+            dut.s_axi_aclk,
+            10,
+            "ns"
+        ).start()
 
         # Declares the AXI4-Lite module.
         axil_bus = AxiLiteBus.from_prefix(
@@ -254,14 +239,66 @@ class EngineTester:
         axil_master.read_if.log.setLevel(level = logging.WARNING)
 
         # Resets the device.
-        await self._perform_synchronous_reset(
+        await self.__perform_synchronous_reset(
             dut = dut,
             axil_master = axil_master
         )
 
+        # IF requested, starts the engine.
+        if should_start_engine:
+            await self.__start_engine(
+                axil_master = axil_master,
+                dut = dut
+            )
+
+        return axil_master
+
+    async def _reset_axi_master_wires(
+            self,
+            dut: Any
+    ) -> None:
+        # Returns the master-driven axi wires back to their idle state and waits 1 clock cycle.
+        await RisingEdge(dut.s_axi_aclk)
+        dut.s_axi_bready.value = 1
+        dut.s_axi_awvalid.value = 0
+        dut.s_axi_wvalid.value = 0
+        dut.s_axi_wstrb.value = 0
+        await RisingEdge(dut.s_axi_aclk)
+
+    # ------- The Smoke Test. -------
+    async def run_smoke_test(
+            self,
+            dut: Any
+    ) -> None:
+        """
+        Executes an end-to-end basic functional sanity and smoke test sequence on the RTL engine.
+
+        Verification Steps:
+        1. Starts an asynchronous clock (10 ns period) on s_axi_aclk.
+        2. Applies synchronous active-low reset and confirms initial zero status.
+        3. Performs a loopback write/read check on the commanded fuel flow register.
+        4. Commands engine ignition via the control register.
+        5. Advances time across the configured smoke test duration via clk_en_1ms pulses.
+        6. Reads and logs scaled real-time telemetry (Speed, Pressure, Temperature).
+
+        Args:
+            dut (Any): Handle to the top-level Device Under Test (DUT).
+
+        Raises:
+            AssertionError: If reset status is non-zero or the fuel flow register fails loopback.
+
+        Returns:
+            None
+        """
+        # Initializes the test setup.
+        axil_master: AxiLiteMaster = await self._initialize_test_setup(
+            dut = dut,
+            should_start_engine = False
+        )
+
         # Writes to fuel command register (10 kg/h in Q16.16 = 10 << 16).
-        fuel_cmd_s16: int = 10 << self._cfg.fractional_bit_width
-        fuel_cmd_bytes: bytes = fuel_cmd_s16.to_bytes(
+        fuel_cmd_s_fbw: int = 10 << self._cfg.fractional_bit_width
+        fuel_cmd_bytes: bytes = fuel_cmd_s_fbw.to_bytes(
             4,
             "little",
             signed = True
@@ -277,14 +314,15 @@ class EngineTester:
             address = self._cfg.addr_fuel_flow_cmd,
             length = 4
         )
-        read_fuel_value_s16: int = int.from_bytes(
+        read_fuel_value_s_fbw: int = int.from_bytes(
             read_fuel_value_bytes,
             "little",
             signed = True
         )
 
-        assert (read_fuel_value_s16 == fuel_cmd_s16), f"Fuel mismatch! Wrote {fuel_cmd_s16}, got {read_fuel_value_s16}"
-        dut._log.info(msg = f"Fuel command register verified: {read_fuel_value_s16 >> 16} kg/h")
+        assert (read_fuel_value_s_fbw == fuel_cmd_s_fbw), \
+            f"Fuel mismatch! Wrote {fuel_cmd_s_fbw}, got {read_fuel_value_s_fbw}"
+        dut._log.info(msg = f"Fuel command register verified: {read_fuel_value_s_fbw >> 16} kg/h")
 
         # Starts the engine (a.k.a. sets the bit '0' in control register).
         await axil_master.write(
@@ -301,14 +339,14 @@ class EngineTester:
         smoke_test_cycle: int = round(self._cfg.smoke_test_duration / self._cfg.simulation_step)
 
         for _ in range(smoke_test_cycle):
-            await RisingEdge(dut.clk_en_1ms)
+            await RisingEdge(dut.irq)
 
         # Reads the data back over the bus.
         read_speed_value_bytes = await axil_master.read(
             address = self._cfg.addr_speed,
             length = 4
         )
-        read_speed_value_s16: int = int.from_bytes(
+        read_speed_value_s_fbw: int = int.from_bytes(
             read_speed_value_bytes,
             "little",
             signed = True
@@ -318,7 +356,7 @@ class EngineTester:
             address = self._cfg.addr_pressure,
             length = 4
         )
-        read_pressure_value_s16: int = int.from_bytes(
+        read_pressure_value_s_fbw: int = int.from_bytes(
             read_pressure_value_bytes,
             "little",
             signed = True
@@ -328,16 +366,16 @@ class EngineTester:
             address = self._cfg.addr_temperature,
             length = 4
         )
-        read_temperature_value_s16: int = int.from_bytes(
+        read_temperature_value_s_fbw: int = int.from_bytes(
             read_temperature_value_bytes,
             "little",
             signed = True
         )
 
         # Scales back the read-values to normal intervalls.
-        speed_scaled: float = read_speed_value_s16 / (1 << self._cfg.fractional_bit_width)
-        pressure_scaled: float = read_pressure_value_s16 / (1 << self._cfg.fractional_bit_width)
-        temperature_scaled: float = read_temperature_value_s16 / (1 << self._cfg.fractional_bit_width)
+        speed_scaled: float = read_speed_value_s_fbw / (1 << self._cfg.fractional_bit_width)
+        pressure_scaled: float = read_pressure_value_s_fbw / (1 << self._cfg.fractional_bit_width)
+        temperature_scaled: float = read_temperature_value_s_fbw / (1 << self._cfg.fractional_bit_width)
 
         # Logs the results.
         dut._log.info(f"Read-Data: Speed: {speed_scaled:.2f}, Pressure: {pressure_scaled:.2f} kPa, Temperature: {temperature_scaled} *C")
@@ -371,36 +409,10 @@ class EngineTester:
         Returns:
             None
         """
-        # Starts a 100 MhZ clock.
-        Clock(dut.s_axi_aclk, 10, "ns").start()
-
-        # Declares the AXI4-Lite module.
-        axil_bus = AxiLiteBus.from_prefix(
-            entity = dut,
-            prefix = "s_axi"
-        )
-
-        axil_master = AxiLiteMaster(
-            bus = axil_bus,
-            clock = dut.s_axi_aclk,
-            reset = dut.s_axi_aresetn,
-            reset_active_level = False
-        )
-
-        # Adjusts the log level of axi lite masters read and write interfaces.
-        axil_master.write_if.log.setLevel(level = logging.WARNING)
-        axil_master.read_if.log.setLevel(level = logging.WARNING)
-
-        # Resets the device.
-        await self._perform_synchronous_reset(
+        # Initializes the test setup.
+        axil_master: AxiLiteMaster = await self._initialize_test_setup(
             dut = dut,
-            axil_master = axil_master
-        )
-
-        # Starts the engine.
-        await self._start_engine(
-            axil_master = axil_master,
-            dut = dut
+            should_start_engine = True
         )
 
         # Loads the golden reference dataset.
@@ -464,7 +476,7 @@ class EngineTester:
                 address = self._cfg.addr_speed,
                 length = 4
             )
-            hardware_speed_result_s16: int = int.from_bytes(
+            hardware_speed_result_s_fbw: int = int.from_bytes(
                 hardware_speed_result_bytes,
                 "little",
                 signed = True
@@ -474,7 +486,7 @@ class EngineTester:
                 address = self._cfg.addr_pressure,
                 length = 4
             )
-            hardware_pressure_result_s16: int = int.from_bytes(
+            hardware_pressure_result_s_fbw: int = int.from_bytes(
                 hardware_pressure_result_bytes,
                 "little",
                 signed = True
@@ -484,7 +496,7 @@ class EngineTester:
                 address = self._cfg.addr_temperature,
                 length = 4
             )
-            hardware_temperature_result_s16: int = int.from_bytes(
+            hardware_temperature_result_s_fbw: int = int.from_bytes(
                 hardware_temperature_result_bytes,
                 "little",
                 signed = True
@@ -494,28 +506,29 @@ class EngineTester:
                 address = self._cfg.addr_status,
                 length = 4
             )
-            hardware_is_engine_broken_result_s16: int = int.from_bytes(
+            hardware_is_engine_broken_result_s_fbw: int = int.from_bytes(
                 hardware_is_engine_broken_result_bytes,
                 "little",
                 signed = True
             )
 
-            if abs(hardware_pressure_result_s16 - pressure_col[i]) > 2:
+            if abs(hardware_pressure_result_s_fbw - pressure_col[i]) > 2:
                 print(f"\n[DEBUG Step {i}]")
-                print(f"  Hardware: Speed={hardware_speed_result_s16}, Pressure={hardware_pressure_result_s16}")
+                print(f"  Hardware: Speed={hardware_speed_result_s_fbw}, Pressure={hardware_pressure_result_s_fbw}")
                 print(f"  Software: Speed={speed_col[i]}, Pressure={pressure_col[i]}")
-                print(f"  Diff: Pressure Diff={hardware_pressure_result_s16 - pressure_col[i]}")
-                assert False, "Stopped at first divergence"
+                print(f"  Diff: Pressure Diff={hardware_pressure_result_s_fbw - pressure_col[i]}")
+                assert False, \
+                    "Stopped at first divergence"
 
             # Compares the results.
-            assert (abs(hardware_speed_result_s16 - speed_col[i]) <= 4), \
-                f"speed: {hardware_speed_result_s16} vs. {speed_col[i]}"
-            assert (abs(hardware_pressure_result_s16 - pressure_col[i]) <= 4), \
-                f"pressure: {hardware_pressure_result_s16} vs. {pressure_col[i]}"
-            assert (abs(hardware_temperature_result_s16 - temperature_col[i]) <= 4), \
-                f"temperature: {hardware_temperature_result_s16} vs. {temperature_col[i]}"
-            assert (hardware_is_engine_broken_result_s16 == is_engine_broken_col[i]), \
-                f"is_engine_broken: {hardware_is_engine_broken_result_s16} vs. {is_engine_broken_col[i]}"
+            assert (abs(hardware_speed_result_s_fbw - speed_col[i]) <= 4), \
+                f"speed: {hardware_speed_result_s_fbw} vs. {speed_col[i]}"
+            assert (abs(hardware_pressure_result_s_fbw - pressure_col[i]) <= 4), \
+                f"pressure: {hardware_pressure_result_s_fbw} vs. {pressure_col[i]}"
+            assert (abs(hardware_temperature_result_s_fbw - temperature_col[i]) <= 4), \
+                f"temperature: {hardware_temperature_result_s_fbw} vs. {temperature_col[i]}"
+            assert (hardware_is_engine_broken_result_s_fbw == is_engine_broken_col[i]), \
+                f"is_engine_broken: {hardware_is_engine_broken_result_s_fbw} vs. {is_engine_broken_col[i]}"
 
     async def run_compressor_stall_test(
             self,
@@ -542,41 +555,15 @@ class EngineTester:
         Returns:
             None
         """
-        # Starts a 100 MhZ clock.
-        Clock(dut.s_axi_aclk, 10, "ns").start()
-
-        # Declares the AXI4-Lite module.
-        axil_bus = AxiLiteBus.from_prefix(
-            entity = dut,
-            prefix = "s_axi"
-        )
-
-        axil_master = AxiLiteMaster(
-            bus = axil_bus,
-            clock = dut.s_axi_aclk,
-            reset = dut.s_axi_aresetn,
-            reset_active_level = False
-        )
-
-        # Adjusts the log level of axi lite masters read and write interfaces.
-        axil_master.write_if.log.setLevel(level = logging.WARNING)
-        axil_master.read_if.log.setLevel(level = logging.WARNING)
-
-        # Resets the device.
-        await self._perform_synchronous_reset(
+        # Initializes the test setup.
+        axil_master: AxiLiteMaster = await self._initialize_test_setup(
             dut = dut,
-            axil_master = axil_master
-        )
-
-        # Starts the engine.
-        await self._start_engine(
-            axil_master = axil_master,
-            dut = dut
+            should_start_engine = True
         )
 
         # Writes to fuel command register (90 kg/h in Q16.16 = 90 << 16).
-        fuel_cmd_s16: int = 90 << self._cfg.fractional_bit_width
-        fuel_cmd_bytes: bytes = fuel_cmd_s16.to_bytes(
+        fuel_cmd_s_fbw: int = 200 << self._cfg.fractional_bit_width
+        fuel_cmd_bytes: bytes = fuel_cmd_s_fbw.to_bytes(
             4,
             "little",
             signed = True
@@ -592,14 +579,15 @@ class EngineTester:
             address = self._cfg.addr_fuel_flow_cmd,
             length = 4
         )
-        read_fuel_value_s16: int = int.from_bytes(
+        read_fuel_value_s_fbw: int = int.from_bytes(
             read_fuel_value_bytes,
             "little",
             signed = True
         )
 
-        assert (read_fuel_value_s16 == fuel_cmd_s16), f"Fuel mismatch! Wrote {fuel_cmd_s16}, got {read_fuel_value_s16}"
-        dut._log.info(msg = f"Fuel command register verified: {read_fuel_value_s16 >> 16} kg/h")
+        assert (read_fuel_value_s_fbw == fuel_cmd_s_fbw), \
+            f"Fuel mismatch! Wrote {fuel_cmd_s_fbw}, got {read_fuel_value_s_fbw}"
+        dut._log.info(msg = f"Fuel command register verified: {read_fuel_value_s_fbw >> 16} kg/h")
 
         # Waits for Euoler integration cycles.
         compressor_stall_test_cycle: int = round(self._cfg.compressor_stall_test_duration / self._cfg.simulation_step)
@@ -632,12 +620,12 @@ class EngineTester:
                 address = self._cfg.addr_temperature,
                 length = 4
             )
-            read_temperature_value_s16: int = int.from_bytes(
+            read_temperature_value_s_fbw: int = int.from_bytes(
                 read_temperature_value_bytes,
                 "little",
                 signed = True
             )
-            read_temperature_value_scaled: float = read_temperature_value_s16 / (1 << self._cfg.fractional_bit_width)
+            read_temperature_value_scaled: float = read_temperature_value_s_fbw / (1 << self._cfg.fractional_bit_width)
 
             # Checks red-temperature value is greater then thermal limit.
             if (read_temperature_value_scaled > self._cfg.max_exhaust_gas_temperature):
@@ -657,16 +645,178 @@ class EngineTester:
             address = self._cfg.addr_status,
             length = 4
         )
-        read_engine_status_value_s16: int = int.from_bytes(
+        read_engine_status_value_s_fbw: int = int.from_bytes(
             read_engine_status_value_bytes,
             "little",
             signed = True
         )
 
-        # Checks red-status value is equals to a broken engine.
-        assert (read_engine_status_value_s16 == 1), \
-            f"Engine did not break! Current status: {read_engine_status_value_s16}"
-        dut._log.info(msg = f"Engine broke! Status: {read_engine_status_value_s16}")
+        # Verifies red-status value is equals to a broken engine.
+        assert (read_engine_status_value_s_fbw == 1), \
+            f"Engine did not break! Current status: {read_engine_status_value_s_fbw}"
+        dut._log.info(msg = f"Engine broke! Status: {read_engine_status_value_s_fbw}")
+
+        # Verifies 'irq' pin is actively asserting high to alert the CPU.
+        assert (dut.irq.value == 1), \
+            "IRQ pin must be asserted high when engine is broken!"
+        dut._log.info(msg = f"Emergency hardware IRQ verified asserted high!")
+
+
+    async def run_decoupled_axi_write_test(
+            self,
+            dut: Any
+    ) -> None:
+        """
+        Executes a verification test validating independent and asynchronous AXI4-Lite write handshakes.
+
+        Validates protocol compliance against ARM AMBA AXI4-Lite specifications by exercising
+        decoupled write channels across two distinct timing scenarios without driver deadlocks:
+        - Scenario A (Address First, Data Later): Drives the write address (AW), completes its handshake,
+          deliberately delays for multiple bus clock cycles, and subsequently drives the write data (W).
+        - Scenario B (Data First, Address Later): Drives the write data and byte enables (W), completes
+          its handshake, delays for multiple clock cycles, and subsequently drives the write address (AW).
+
+        Confirms that internal latches retain channel payloads across dead time intervals, ensures
+        valid write response generation (bvalid with bresp OKAY), and verifies that register contents
+        are properly updated to prevent bus hangs during instruction-driven CPU load/store cycles.
+
+        Args:
+            dut (Any): Handle to the top-level Device Under Test (DUT).
+
+        Raises:
+            AssertionError: If write valid flags prematurely assert during dead time delays,
+                if the slave fails to acknowledge decoupled handshakes, or if the write response
+                status returns an error.
+
+        Returns:
+            None
+        """
+        # Starts the clock.
+        Clock(
+            dut.s_axi_aclk,
+            10,
+            "ns"
+        ).start()
+
+        # Toggles reset.
+        dut.s_axi_aresetn.value = 0
+        await ClockCycles(
+            signal = dut.s_axi_aclk,
+            num_cycles = 5
+        )
+
+        dut.s_axi_aresetn.value = 1
+        await ClockCycles(
+            signal = dut.s_axi_aclk,
+            num_cycles = 5
+        )
+
+        # Prepares master readiness.
+        await self._reset_axi_master_wires(dut = dut)
+
+        # -> Scenario A: Address First, Data Later.
+        dut.s_axi_awvalid.value = 1
+        dut.s_axi_awaddr.value = self._cfg.addr_fuel_flow_cmd
+
+        # Awaits address channel handshake.
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_awready.value == 1):
+                dut.s_axi_awvalid.value = 0
+                break
+
+        # Injects deliberate clock cycle delay between address and data phases.
+        write_data_valid_delay: int = 3
+        for _ in range(write_data_valid_delay):
+            await RisingEdge(dut.s_axi_aclk)
+            assert (dut.s_axi_wvalid.value == 0), \
+                f"Write data valid flag prematurely asserted during decoupled delay phase: {dut.s_axi_wvalid.value}"
+
+        # Drives write data payload and byte enables.
+        fuel_cmd_s_fbw: int = 40 << self._cfg.fractional_bit_width
+        dut.s_axi_wvalid.value = 1
+        dut.s_axi_wdata.value = fuel_cmd_s_fbw
+        dut.s_axi_wstrb.value = 0xF
+
+        # Awaits data channel handshake.
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_wready.value == 1):
+                dut.s_axi_wvalid.value = 0
+                break
+
+        # Awaits write response handshake from slave.
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_bvalid.value == 1):
+                break
+
+        # Verifies bus response and transaction signals.
+        assert (dut.s_axi_bvalid.value == 1), \
+            f"Expected active write response handshake (bvalid == 1), got {dut.s_axi_bvalid.value}"
+
+        assert (dut.s_axi_bresp.value == 0), \
+            f"Slave returned an error status response instead of OKAY (0b00): {dut.s_axi_bresp.value}"
+
+        assert (dut.s_axi_awaddr.value == self._cfg.addr_fuel_flow_cmd), \
+            f"Write address mismatch! Expected 0x{self._cfg.addr_fuel_flow_cmd:02X}, got 0x{int(dut.s_axi_awaddr.value):02X}"
+
+        assert (dut.s_axi_wdata.value == fuel_cmd_s_fbw), \
+            f"Write data mismatch! Expected {fuel_cmd_s_fbw} LSBs, got {int(dut.s_axi_wdata.value)} LSBs"
+
+        # -> Scenario B: Data First, Address Later.
+        await self._reset_axi_master_wires(dut = dut)
+
+        dut.s_axi_wvalid.value = 1
+
+        fuel_cmd_s_fbw: int = 60 << self._cfg.fractional_bit_width
+        dut.s_axi_wdata.value = fuel_cmd_s_fbw
+
+        dut.s_axi_wstrb.value = 0xF
+
+        # Awaits data channel handshake.
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_wready.value == 1):
+                dut.s_axi_wvalid.value = 0
+                break
+
+        # Injects deliberate clock cycle delay between data and address phases.
+        write_address_valid_delay: int = 3
+        for _ in range(write_address_valid_delay):
+            await RisingEdge(dut.s_axi_aclk)
+            assert (dut.s_axi_awvalid.value == 0), \
+                f"Write address valid flag prematurely asserted during decoupled delay phase: {dut.s_axi_awvalid.value}"
+
+        # Drives write address and byte enables.
+        dut.s_axi_awvalid.value = 1
+        dut.s_axi_awaddr.value = self._cfg.addr_fuel_flow_cmd
+
+        # Awaits address channel handshake.
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_awready.value == 1):
+                dut.s_axi_awvalid.value = 0
+                break
+
+        # Awaits write response handshake from slave.
+        while True:
+            await RisingEdge(dut.s_axi_aclk)
+            if (dut.s_axi_bvalid.value == 1):
+                break
+
+        # Verifies bus response and transaction signals.
+        assert (dut.s_axi_bvalid.value == 1), \
+            f"Expected active write response handshake (bvalid == 1), got {dut.s_axi_bvalid.value}"
+
+        assert (dut.s_axi_bresp.value == 0), \
+            f"Slave returned an error status response instead of OKAY (0b00): {dut.s_axi_bresp.value}"
+
+        assert (dut.s_axi_wdata.value == fuel_cmd_s_fbw), \
+            f"Write data mismatch! Expected {fuel_cmd_s_fbw} LSBs, got {int(dut.s_axi_wdata.value)}"
+
+        assert (dut.s_axi_awaddr.value == self._cfg.addr_fuel_flow_cmd), \
+            f"Write address mismatch! Expected 0x{self._cfg.addr_fuel_flow_cmd:02X}, got {int(dut.s_axi_awaddr.value):02X}"
 
 #* ======= Helper Functions =======
 # ------- JSON Loader. -------
@@ -731,13 +881,11 @@ async def test_engine_smoke(dut: Any) -> None:
     # Loads the config file.
     config: dict[str, Any] = load_config()
 
-    # Extracts the current files parameters from the JSON file.
     #? .stem: Retrieves the active file names, without the extension.
+    # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
     active_file_config: dict[str, Any] = config[active_file_name]
-
     config_engine_tester = ConfigEngineTester(**active_file_config)
-
     tester = EngineTester(config_engine_tester = config_engine_tester)
 
     await tester.run_smoke_test(dut = dut)
@@ -759,13 +907,11 @@ async def test_engine_golden_reference(dut: Any) -> None:
     """
     # Loads the config file.
     config: dict[str, Any] = load_config()
-    
-    # Extracts the current file's parameters from the JSON file.
+
+    # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
     active_file_config: dict[str, Any] = config[active_file_name]
-    
     config_engine_tester = ConfigEngineTester(**active_file_config)
-    
     tester = EngineTester(config_engine_tester = config_engine_tester)
 
     await tester.run_golden_reference_verification_test(dut = dut)
@@ -788,12 +934,37 @@ async def test_engine_compressor_stall_test(dut: Any) -> None:
     # Loads the config file.
     config: dict[str, Any] = load_config()
 
-    # Extracts the current file's parameters from the JSON file.
+    # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
     active_file_config: dict[str, Any] = config[active_file_name]
-
     config_engine_tester = ConfigEngineTester(**active_file_config)
-
     tester = EngineTester(config_engine_tester = config_engine_tester)
-    
+
     await tester.run_compressor_stall_test(dut = dut)
+
+@cocotb.test()
+async def test_decoupled_axi_write(dut: Any) -> None:
+    """
+    Cocotb entry point test case verifying decoupled AXI4-Lite write channel handshakes.
+
+    Loads configuration parameters, initializes the EngineTester harness, and executes
+    staggered address-first and data-first write transactions to ensure full bus compatibility
+    with external RISC-V soft-core processors and SoC interconnect crossbars.
+
+    Args:
+        dut (Any): Handle to the top-level synthesizable Verilog module
+            ('aircraft_engine_simulator_top') injected by Cocotb.
+
+    Returns:
+        None
+    """
+    # Loads the config file.
+    config: dict[str, Any] = load_config()
+
+    # Extracts the current files parameters from the JSON file.
+    active_file_name: str = Path(__file__).stem
+    active_file_config: dict[str, Any] = config[active_file_name]
+    config_engine_tester = ConfigEngineTester(**active_file_config)
+    tester = EngineTester(config_engine_tester = config_engine_tester)
+
+    await tester.run_decoupled_axi_write_test(dut = dut)

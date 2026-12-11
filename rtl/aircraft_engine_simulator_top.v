@@ -88,7 +88,10 @@ module aircraft_engine_simulator_top #(
     output wire fault_sensor_corruption,
 
     // -> Flags.
-    output wire is_engine_broken
+    output wire is_engine_broken,
+
+    // -> Interrupt Request.
+    output wire irq
 );
     // ------- Local Parameters. -------
     // -> Data Representation.
@@ -158,6 +161,9 @@ module aircraft_engine_simulator_top #(
 
     assign clk = s_axi_aclk;
     assign rst = !s_axi_aresetn;
+
+    // Pulses for 1 clock cycle every 1 ms tick or latches high on emergency failure.
+    assign irq = clk_en_1ms | is_engine_broken_r;
 
     // ------- Modules. -------
     // -> Clock Prescaler (CP).

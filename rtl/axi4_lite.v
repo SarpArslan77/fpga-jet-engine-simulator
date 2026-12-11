@@ -142,7 +142,7 @@ module axi4_lite #(
 
     // -> AXI4-Lite.
     // An adress/data is available, if it was already latched or is handshaking right now.
-    wire aw_handshake = s_awi_awvalid && s_axi_awready;
+    wire aw_handshake = s_axi_awvalid && s_axi_awready;
     wire w_handshake = s_axi_wvalid && s_axi_wready;
 
     wire addr_available = aw_received || aw_handshake;
