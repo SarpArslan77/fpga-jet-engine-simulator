@@ -55,6 +55,7 @@ if __name__ == "__main__":
     SCRIPTS_DIR_PATH: Path = MAIN_DIR_PATH / "scripts"
     DATA_DIR_PATH: Path = MAIN_DIR_PATH / "data"
 
+    ENGINE_DIR_PATH: Path = RTL_DIR_PATH / "engine"
     CONFIG_FILE_PATH: Path = MAIN_DIR_PATH / "config.toml"
     TCL_SCRIPT_PATH: Path = SCRIPTS_DIR_PATH / "synth.tcl"
     README_FILE_PATH: Path = MAIN_DIR_PATH / "README.md"
@@ -63,13 +64,14 @@ if __name__ == "__main__":
 
     # -> Hardware Source Definitions.
     TOP_MODULE: str = "aircraft_engine_simulator_top"
+    TOP_MODULE_FILE_PATH: Path = ENGINE_DIR_PATH / f"{TOP_MODULE}.v"
     VERILOG_SRC_FILE_PATHS: list[Path] = [
-        RTL_DIR_PATH / "clock_prescaler.v",
-        RTL_DIR_PATH / "calculate_target_values.v",
-        RTL_DIR_PATH / "calculate_derivatives.v",
-        RTL_DIR_PATH / "calculate_next_steps.v",
-        RTL_DIR_PATH / "axi4_lite.v",
-        RTL_DIR_PATH / f"{TOP_MODULE}.v",
+        ENGINE_DIR_PATH / "clock_prescaler.v",
+        ENGINE_DIR_PATH / "calculate_target_values.v",
+        ENGINE_DIR_PATH / "calculate_derivatives.v",
+        ENGINE_DIR_PATH / "calculate_next_steps.v",
+        ENGINE_DIR_PATH / "axi4_lite.v",
+        TOP_MODULE_FILE_PATH,
     ]
 
     # -> Central Single Source of Truth (CSST).
@@ -234,7 +236,7 @@ if __name__ == "__main__":
     generate_verilog_header_file(
         file_name = "top_module_params.vh",
         parameters = TOP_MODULE_PARAMETERS,
-        verilog_header_file_dir_path = RTL_DIR_PATH,
+        verilog_header_file_dir_path = ENGINE_DIR_PATH,
     )
 
     #* -------------------------------------------------------------------------
@@ -296,8 +298,8 @@ if __name__ == "__main__":
                 "-Werror-UNOPTFLAT",
                 "-Werror-CASEINCOMPLETE",
                 "-Werror-LATCH",
-                "-I" + str(RTL_DIR_PATH),
-                str(RTL_DIR_PATH / f"{TOP_MODULE}.v"),
+                "-I" + str(ENGINE_DIR_PATH),
+                str(TOP_MODULE_FILE_PATH),
             ]
             verilator_result: CompletedProcess[str] = subprocess.run(verilator_cmd, cwd=MAIN_DIR_PATH, text=True)
             verilator_status = "SUCCESS" if verilator_result.returncode == 0 else "FAILED"
@@ -653,7 +655,7 @@ if __name__ == "__main__":
     runner.build(
         sources = VERILOG_SRC_FILE_PATHS,
         hdl_toplevel = TOP_MODULE,
-        includes = [RTL_DIR_PATH],
+        includes = [ENGINE_DIR_PATH],
         parameters = COCOTB_PARAMETERS,
         always = True,
     )
