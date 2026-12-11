@@ -132,6 +132,13 @@ if __name__ == "__main__":
         help = "Run empirical SR-30 system identification and display calibrated gains."
     )
 
+    parser.add_argument(
+        "--test",
+        type = str,
+        default = None,
+        help = "Specify a single Cocotb test case to run (defaults to running all tests)."
+    )
+
     args: Namespace = parser.parse_args()
 
     #* -------------------------------------------------------------------------
@@ -654,6 +661,7 @@ if __name__ == "__main__":
         hdl_toplevel = TOP_MODULE,
         test_module = "test_engine",
         test_dir = TB_DIR_PATH,
+        testcase = args.test
     )
 
     #* -------------------------------------------------------------------------

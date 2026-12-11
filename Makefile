@@ -14,6 +14,7 @@ PYTHON ?= $(if $(VENV_PY),$(VENV_PY),python)
 TARGET_PERIOD ?=
 SWEEP_LOW_PERIOD ?=
 SWEEP_HIGH_PERIOD ?=
+TEST ?=
 
 .DEFAULT_GOAL := help
 
@@ -23,7 +24,11 @@ help: ## Displays formatted target list and documentation.
 	@$(PYTHON) -c "import re; print('\nAircraft Engine Simulator - Hardware-in-the-Loop Emulation Build Menu\n' + '='*70); [print(f'  \033[36m{m.group(1):<14}\033[0m {m.group(2).strip()}') for l in open('Makefile') if (m := re.match(r'^([a-zA-Z_-]+):.*?## (.*)', l))]; print('\nParameter Overrides:\n  make synth TARGET_PERIOD=8.5\n  make sweep SWEEP_LOW_PERIOD=1.5 SWEEP_HIGH_PERIOD=8.0\n')"
 
 sim: ## Runs floating & fixed-point models and Cocotb hardware co-simulation.
+ifdef TEST
+	$(PYTHON) main.py --test $(TEST)
+else
 	$(PYTHON) main.py
+endif
 
 synth: ## Executes Out-of-Context (OOC) Vivado synthesis.
 ifdef TARGET_PERIOD
