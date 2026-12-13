@@ -122,7 +122,7 @@ module axi4_lite #(
     reg [TOTAL_BIT_WIDTH-1:0] fuel_flow_cmd_reg;
     reg [TOTAL_BIT_WIDTH-1:0] fault_injection_reg;
 
-    // -> AXI.
+    // -> AXI4-Lite.
     reg aw_received;
     reg [TOTAL_BIT_WIDTH-1:0] latched_awaddr;
     reg w_received;
@@ -131,7 +131,7 @@ module axi4_lite #(
 
     // ------- Wires. -------
     // -> AXI4-Lite.
-    // An adress/data is available, if it was already latched or is handshaking right now.
+    // An address / data is available, if it was already latched or is handshaking right now.
     wire aw_handshake = s_axi_awvalid && s_axi_awready;
     wire w_handshake = s_axi_wvalid && s_axi_wready;
 
@@ -174,11 +174,10 @@ module axi4_lite #(
             s_axi_bresp <= 2'b00;
 
             aw_received <= 0;
+            latched_awaddr <= {TOTAL_BIT_WIDTH, 1'b0};
             w_received <= 0;
-
-            latched_awaddr <= 0;
-            latched_wdata <= 0;
-            latched_wstrb <= 0;
+            latched_wdata <= {TOTAL_BIT_WIDTH, 1'b0};
+            latched_wstrb <= 4'b0000;
 
             control_reg <= 0;
             fuel_flow_cmd_reg <= 0;
@@ -216,7 +215,7 @@ module axi4_lite #(
             end
 
             // -> Execution and Response Generation.
-            // When both address and data are available, commits the write.
+            // WHEN both address and data are available, commits the write.
             if (!s_axi_bvalid && addr_available && data_available) begin
                 aw_received <= 0;
                 w_received <= 0;
