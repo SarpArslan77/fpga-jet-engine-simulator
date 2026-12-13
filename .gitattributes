@@ -1,15 +1,25 @@
-# ------------------------------------------------------------------------------
-# GitHub Linguist Language Stats Overrides
-# ------------------------------------------------------------------------------
+# ==============================================================================
+# GITHUB LINGUIST LANGUAGE FILTER (Python, Makefile, Verilog, Tcl, SystemVerilog)
+# ==============================================================================
 
-# Exclude large CSV datasets / golden references from language calculation
-data/*                  linguist-vendored
+# 1. EXCLUDE UNWANTED FILE TYPES FROM CREATING AN "OTHER" CATEGORY
+*.sh                    linguist-vendored
+*.deb                   linguist-vendored
 *.csv                   linguist-generated
+*.xml                   linguist-generated
+*.rpt                   linguist-generated
+build_synth/**          linguist-vendored
+sim_build/**            linguist-vendored
+data/**                 linguist-vendored
 
-# Treat the Cocotb test suite and sim models as test/support code
-# (This drastically lowers the Python byte count so Verilog & Makefile dominate)
-tb/*                    linguist-vendored
-sim_model/*             linguist-vendored
+# 2. TRIM EXCESSIVE PYTHON SO MAKEFILE, TCL & SYSTEMVERILOG STAY ABOVE 1%
+# (Excludes heavy co-sim tests/models from byte count while keeping main.py & scripts)
+tb/**                   linguist-vendored
 
-# Ensure Makefile is explicitly tracked
-Makefile                linguist-detectable=true
+# 3. EXPLICITLY CLASSIFY & ENFORCE THE 5 ALLOWED LANGUAGES
+Makefile                linguist-detectable=true linguist-language=Makefile
+*.tcl                   linguist-detectable=true linguist-language=Tcl
+*.v                     linguist-detectable=true linguist-language=Verilog
+*.vh                    linguist-detectable=true linguist-language=Verilog
+*.sv                    linguist-detectable=true linguist-language=SystemVerilog
+*.py                    linguist-detectable=true linguist-language=Python
