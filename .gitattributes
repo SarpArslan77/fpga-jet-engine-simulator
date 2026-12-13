@@ -1,1 +1,15 @@
-#TODO
+# ------------------------------------------------------------------------------
+# GitHub Linguist Language Stats Overrides
+# ------------------------------------------------------------------------------
+
+# Exclude large CSV datasets / golden references from language calculation
+data/*                  linguist-vendored
+*.csv                   linguist-generated
+
+# Treat the Cocotb test suite and sim models as test/support code
+# (This drastically lowers the Python byte count so Verilog & Makefile dominate)
+tb/*                    linguist-vendored
+sim_model/*             linguist-vendored
+
+# Ensure Makefile is explicitly tracked
+Makefile                linguist-detectable=true
