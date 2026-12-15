@@ -1,5 +1,5 @@
-`ifndef TOP_MODULE_PARAMS_VH
-`define TOP_MODULE_PARAMS_VH
+`ifndef ENGINE_TOP_MODULE_PARAMS_VH
+`define ENGINE_TOP_MODULE_PARAMS_VH
 
 // Auto-generated header file
 
@@ -20,4 +20,4 @@
 `define SYSTEM_CLK_FREQ 100000000
 `define TARGET_CLK_FREQ 1000
 
-`endif // TOP_MODULE_PARAMS_VH
+`endif // ENGINE_TOP_MODULE_PARAMS_VH

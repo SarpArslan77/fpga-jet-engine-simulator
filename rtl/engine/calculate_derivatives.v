@@ -16,7 +16,6 @@ module calculate_derivatives #(
     parameter signed [31:0] PRE_CALCULATED_THERMAL_TIME_CONST = 32'sd82
 )(
     // ------- Inputs. -------
-    // System Signals.
     input wire clk, rst,
 
     // Currents.

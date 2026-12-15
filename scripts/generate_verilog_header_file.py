@@ -18,7 +18,7 @@ def generate_verilog_header_file(
     to prevent multiple-inclusion collisions during RTL compilation and Vivado synthesis.
 
     Args:
-        file_name (str): Target output filename including extension (e.g., 'top_module_params.vh').
+        file_name (str): Target output filename including extension (e.g., 'engine_top_module_params.vh').
         parameters (dict[str, int]): Dictionary mapping Verilog macro names to their integer
             values or quantized fixed-point representations.
         verilog_header_file_dir_path (Path): Filesystem directory path where the header file
@@ -33,7 +33,7 @@ def generate_verilog_header_file(
     #? `ifndef ... `endif: If Not Defined:
     #   -> NO: Continues compiling.
     #   -> YES: Skips everything between this line and the matching '`endif'.
-    #? `define TOP_MODULE_PARAMS_VH (f.e.): Marks this as defined, works as a latch.
+    #? `define ENGINE_TOP_MODULE_PARAMS_VH (f.e.): Marks this as defined, works as a latch.
     lines: list[str] = [
         f"`ifndef {guard_file_name}",
         f"`define {guard_file_name}",

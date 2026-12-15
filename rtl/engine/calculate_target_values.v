@@ -15,7 +15,6 @@ module calculate_target_values #(
     parameter signed [31:0] AMBIENT_TEMPERATURE = 32'sd983_040
 )(
     // ------- Inputs. -------
-    // System Signals.
     input wire clk, rst,
 
     // Dependents.

@@ -217,7 +217,7 @@ if __name__ == "__main__":
         "PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST": cfg.inertia.pre_calculated_pressure_volume_time_const_quantized,
         "PRE_CALCULATED_THERMAL_TIME_CONST": cfg.inertia.pre_calculated_thermal_time_const_quantized,
         "MAX_ROTATIONAL_SPEED": cfg.limit.max_rotational_speed_quantized,
-        "max_exhaust_gas_temperature": cfg.limit.max_exhaust_gas_temperature_quantized,
+        "MAX_EXHAUST_GAS_TEMPERATURE": cfg.limit.max_exhaust_gas_temperature_quantized,
     }
 
     COCOTB_PARAMETERS = {
@@ -232,9 +232,9 @@ if __name__ == "__main__":
         "TARGET_CLK_FREQ": 1_000,
     }
 
-    # Generates Verilog Parameter Include Header (rtl/top_module_params.vh).
+    # Generates Verilog Parameter Include Header (rtl/engine_top_module_params.vh).
     generate_verilog_header_file(
-        file_name = "top_module_params.vh",
+        file_name = "engine_top_module_params.vh",
         parameters = TOP_MODULE_PARAMETERS,
         verilog_header_file_dir_path = ENGINE_DIR_PATH,
     )

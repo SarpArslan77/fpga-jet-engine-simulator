@@ -15,7 +15,6 @@ module axi4_lite #(
     parameter [31:0] TOTAL_BIT_WIDTH = 32'd32
 )(
     // ------- Inputs. -------
-    // System Signals.
     input wire s_axi_aclk, s_axi_aresetn,
 
     // AXI4-Lite Slave Channels.
@@ -174,9 +173,9 @@ module axi4_lite #(
             s_axi_bresp <= 2'b00;
 
             aw_received <= 0;
-            latched_awaddr <= {TOTAL_BIT_WIDTH, 1'b0};
+            latched_awaddr <= {TOTAL_BIT_WIDTH{1'b0}};
             w_received <= 0;
-            latched_wdata <= {TOTAL_BIT_WIDTH, 1'b0};
+            latched_wdata <= {TOTAL_BIT_WIDTH{1'b0}};
             latched_wstrb <= 4'b0000;
 
             control_reg <= 0;
@@ -292,16 +291,14 @@ module axi4_lite #(
                     // Data is presented to the master on the next cycle.
                     s_axi_rvalid <= 1;
                 end
-                else begin
-                    s_axi_arready <= 0;
-                end
+                else s_axi_arready <= 0;
             end
             // Holds data for the master.
             else begin
                 // Slave is busy returning data.
                 s_axi_arready <= 0;
 
-                // Checks if the master acknowledges receipt, if yes, signals the transaction is complete.
+                // IF the master acknowledges receipt, signals the transaction is complete.
                 if (s_axi_rready) s_axi_rvalid <= 0;
             end
         end
