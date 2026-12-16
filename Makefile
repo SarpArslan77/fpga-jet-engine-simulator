@@ -62,9 +62,9 @@ calibrate: ## Runs empirical SR-30 system identification and parameter fitting.
 project: ## Creates a SoC Architecture in Vivado.
 	@mkdir -p build/project
 ifdef NO_GUI
-	cd build/project && vivado -mode batch -source ../scripts/tcl/project.tcl -tclargs NO_GUI
+	cd build/project && vivado -mode batch -source ../../scripts/tcl/project.tcl -tclargs NO_GUI
 else
-	cd build_project && vivado -source ../scripts/tcl/project.tcl
+	cd build/project && vivado -mode tcl -source ../../scripts/tcl/project.tcl
 endif
 
 

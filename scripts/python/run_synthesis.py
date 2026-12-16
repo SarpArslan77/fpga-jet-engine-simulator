@@ -22,7 +22,7 @@ from typing import Any
 class ConfigSynthesisRunner:
     # ------- Paths. -------
     main_dir_path: Path
-    build_synth_dir_path: Path
+    synth_dir_path: Path
     scripts_dir_path: Path
     tcl_script_path: Path
     readme_file_path: Path
@@ -83,7 +83,7 @@ class SynthesisRunner:
         #? text: True -> Tells Python to decode the raw binary byte streams into strings.
         result: CompletedProcess[str] = subprocess.run(
             cmd,
-            cwd = self._cfg.build_synth_dir_path,
+            cwd = self._cfg.synth_dir_path,
             capture_output = True,
             check = False,
             text = True
@@ -118,7 +118,7 @@ class SynthesisRunner:
             Returns:
                 None
             """
-            report_file_path: Path = self._cfg.build_synth_dir_path / report_file_name
+            report_file_path: Path = self._cfg.synth_dir_path / report_file_name
 
             if report_file_path.is_file():
                 report: str = report_file_path.read_text(
@@ -166,7 +166,7 @@ class SynthesisRunner:
         # Moves any stray scratch files dumped by Vivado into 'build_synth'.
         for file_name in stray_files:
             stray_file_path: Path = self._cfg.main_dir_path / file_name
-            destination_file_path: Path = self._cfg.build_synth_dir_path / file_name
+            destination_file_path: Path = self._cfg.synth_dir_path / file_name
 
             if stray_file_path.exists():
                 if destination_file_path.exists():
@@ -484,8 +484,8 @@ class SynthesisRunner:
                 slice utilization counts, target and achieved clock frequencies, WNS, and timing status.
         """
         # Initializes the report paths and the metrics dictionary.
-        utilization_report_file_path: Path = self._cfg.build_synth_dir_path / "utilization.rpt"
-        timing_report_file_path: Path = self._cfg.build_synth_dir_path / "timing.rpt"
+        utilization_report_file_path: Path = self._cfg.synth_dir_path / "utilization.rpt"
+        timing_report_file_path: Path = self._cfg.synth_dir_path / "timing.rpt"
 
         metrics: dict[str, Any] = {
             "device": "Unknown FPGA",
@@ -651,6 +651,12 @@ class SynthesisRunner:
         Returns:
             float: Worst Negative Slack (WNS) value in nanoseconds extracted from Static Timing Analysis.
         """
+        # Ensures the directory is created.
+        self._cfg.synth_dir_path.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+
         # Runs vivado.
         self._execute_vivado(
             cmd = [

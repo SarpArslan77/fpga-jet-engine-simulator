@@ -52,8 +52,9 @@ if __name__ == "__main__":
     CONFIG_FILE_PATH: Path = MAIN_DIR_PATH / "config.toml"
     README_FILE_PATH: Path = MAIN_DIR_PATH / "README.md"
 
-    BUILD_DIR_PATH = Path = MAIN_DIR_PATH / "build"
-    BUILD_SYNTH_DIR_PATH: Path = BUILD_DIR_PATH / "build_synth"
+    BUILD_DIR_PATH: Path = MAIN_DIR_PATH / "build"
+    SIM_DIR_PATH: Path = BUILD_DIR_PATH / "sim"
+    SYNTH_DIR_PATH: Path = BUILD_DIR_PATH / "synth"
 
     DATA_DIR_PATH: Path = MAIN_DIR_PATH / "data"
     SOFTWARE_RESULTS_FILE_PATH: Path = DATA_DIR_PATH / "software_results.csv"
@@ -303,8 +304,8 @@ if __name__ == "__main__":
             if verilog_file_paths:
                 verible_cmd: list[str] = [
                     "verible-verilog-lint",
-                    "scripts/lint/.rules.verible_lint",
-                    ".rules.verible_lint"
+                    "--rules_config",
+                    "scripts/lint/.rules.verible_lint"
                 ] + verilog_file_paths
                 verible_result: CompletedProcess[str] = subprocess.run(
                     args = verible_cmd,
@@ -391,8 +392,8 @@ if __name__ == "__main__":
         if mypy_path is not None:
             mypy_cmd: list[str] = [
                 "mypy",
+                "--config-file",
                 "scripts/lint/pyproject.toml",
-                "pyproject.toml",
                 "--no-incremental",
                 "."
             ]
@@ -518,7 +519,7 @@ if __name__ == "__main__":
     # -> Vivado Synthesis Automation Runner.
     config_synthesis_runner = ConfigSynthesisRunner(
         main_dir_path = MAIN_DIR_PATH,
-        build_synth_dir_path = BUILD_SYNTH_DIR_PATH,
+        synth_dir_path = SYNTH_DIR_PATH,
         scripts_dir_path = SCRIPTS_DIR_PATH,
         tcl_script_path = TCL_SCRIPT_PATH,
         readme_file_path = README_FILE_PATH,
@@ -736,7 +737,7 @@ if __name__ == "__main__":
         includes = [ENGINE_DIR_PATH],
         parameters = COCOTB_PARAMETERS,
         always = True,
-        build_dir = BUILD_DIR_PATH
+        build_dir = SIM_DIR_PATH
     )
 
     runner.test(

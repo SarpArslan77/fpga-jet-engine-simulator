@@ -1,4 +1,3 @@
-
 #* scripts/tcl/project.tcl
 
 #* 1. Clean Workspace & Define Project Directory
@@ -26,8 +25,72 @@ set_property include_dirs [list $ENGINE_DIR $SOC_DIR] [current_fileset]
 set_property top $SOC_TOP [current_fileset]
 update_compile_order -fileset sources_1
 
-#* 5. GUI Handling
-# Opens GUI per default, exists if 'NO_GUI' is passed.
+#* 5. Auto-Generate IP Integrator Block Design.
+# [soc_bd.bd].
+create_bd_design "soc_bd"
+
+# Instantiates the RTL modules as Block Design cells.
+create_bd_cell -type module -reference picorv32_axi picorv32_0
+create_bd_cell -type module -reference axi4_lite_interconnect interconnect_0
+create_bd_cell -type module -reference mem mem_0
+create_bd_cell -type module -reference aircraft_engine_simulator_top engine_0
+
+# Creates top-level external ports.
+create_bd_port -dir I -type clk s_axi_aclk
+create_bd_port -dir I -type rst s_axi_aresetn
+create_bd_port -dir O trap
+create_bd_port -dir O is_engine_broken
+
+# Connects the clock and reset.
+connect_bd_net [get_bd_ports s_axi_aclk] \
+    [get_bd_pins picorv32_0/clk] \
+    [get_bd_pins interconnect_0/s_axi_aclk] \
+    [get_bd_pins mem_0/s_axi_aclk] \
+    [get_bd_pins engine_0/s_axi_aclk]
+
+connect_bd_net [get_bd_ports s_axi_aresetn] \
+    [get_bd_pins picorv32_0/resetn] \
+    [get_bd_pins interconnect_0/s_axi_aresetn] \
+    [get_bd_pins mem_0/s_axi_aresetn] \
+    [get_bd_pins engine_0/s_axi_aresetn]
+
+# Connects top-level status pins.
+connect_bd_net [get_bd_pins picorv32_0/trap] [get_bd_ports trap]
+connect_bd_net [get_bd_pins engine_0/is_engine_broken] [get_bd_ports is_engine_broken]
+
+# Connects common broadcast buses (interconnect <-> memory & engine).
+foreach sig {awaddr awprot wdata wstrb araddr arprot} {
+    connect_bd_net [get_bd_pins interconnect_0/m_axi_$sig] \
+        [get_bd_pins mem_0/s_axi_$sig] \
+        [get_bd_pins engine_0/s_axi_$sig]
+}
+
+# Connects slave 0 (interconnect <-> memory).
+foreach sig {awvalid awready wvalid wready bresp bvalid bready arvalid arready rvalid rdata rresp rready} {
+    connect_bd_net [get_bd_pins interconnect_0/m0_axi_$sig] [get_bd_pins mem_0/s_axi_$sig]
+}
+
+# Connects slave 1 (interconnect <-> engine).
+foreach sig {awvalid awready wvalid wready bresp bvalid bready arvalid arready rvalid rdata rresp rready} {
+    connect_bd_net [get_bd_pins interconnect_0/m1_axi_$sig] [get_bd_pins engine_0/s_axi_$sig]
+}
+
+# Connects CPU <-> interconnect.
+foreach sig {awaddr awprot awvalid awready wdata wstrb wvalid wready bvalid bready araddr arprot arvalid arready rvalid rdata rready} {
+    connect_bd_net [get_bd_pins picorv32_0/mem_axi_$sig] [get_bd_pins interconnect_0/s_axi_$sig]
+}
+
+# Auto-arranges boxes and saves the design. (Fixed typo: regerante -> regenerate)
+regenerate_bd_layout
+save_bd_design
+close_bd_design [get_bd_designs soc_bd]
+
+# Ensure soc_top remains the primary top-level module
+set_property top "soc_top" [current_fileset]
+update_compile_order -fileset sources_1
+
+#* 6. GUI Handling
+# Opens GUI per default, exits if 'NO_GUI' is passed.
 set NO_GUI 0
 if {[lsearch -exact $argv "NO_GUI"] != -1} {
     set NO_GUI 1
@@ -41,7 +104,9 @@ if {$NO_GUI} {
     exit
 } else {
     puts "======================================================================"
-    puts " Project created successfully. Launching Vivado GUI..."
+    puts " Project created successfully. Launching Vivado GUI & RTL Schematic..."
     puts "======================================================================"
     start_gui
+    synth_design -rtl -name rtl_1
+    show_schematic [get_cells]
 }
