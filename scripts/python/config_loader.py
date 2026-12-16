@@ -1,5 +1,5 @@
 
-#* scripts/config_loader.py
+#* scripts/python/config_loader.py
 
 #* ======= Libraries =======
 # ------- Natives. -------
@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 # ------- Custom. -------
-from scripts.quantize import quantize_float
+from scripts.python.quantize import quantize_float
 
 #* ======= Data Class Initializations =======
 @dataclass(frozen = True, slots = True)
@@ -490,6 +490,60 @@ class CalibrationConfig:
             )
 
 @dataclass(frozen = True, slots = True)
+class MemoryConfig:
+    """
+    Configuration parameters governing the System-on-Chip (SoC) memory subsystem.
+
+    Defines the physical byte capacity and firmware initialization image path for
+    the on-chip AXI4-Lite Block RAM module.
+
+    Attributes:
+        mem_size_bytes (int): Total allocated memory capacity in bytes (must be a
+            4-byte aligned power of two, e.g., 16384 for 16 KB).
+        mem_init_hex_file (str): Filename or path to the hexadecimal firmware image
+            loaded via $readmemh (empty string for uninitialized scratchpad RAM).
+    """
+    mem_size_bytes: int
+    mem_init_hex_file: str
+
+    def __post_init__(self) -> None:
+        """
+        Validates hardware memory sizing alignment and firmware image path formatting.
+
+        Raises:
+            ValueError: If mem_size_bytes is non-positive, not 4-byte aligned, not a
+                power of two, or if mem_init_hex_file is malformed.
+
+        Returns:
+            None
+        """
+        if self.mem_size_bytes <= 0:
+            raise ValueError(
+                f"mem_size_bytes must be strictly positive, got {self.mem_size_bytes}"
+            )
+
+        if self.mem_size_bytes % 4 != 0:
+            raise ValueError(
+                f"mem_size_bytes ({self.mem_size_bytes}) must be 4-byte (32-bit word) aligned"
+            )
+
+        if (self.mem_size_bytes & (self.mem_size_bytes - 1)) != 0:
+            raise ValueError(
+                f"mem_size_bytes ({self.mem_size_bytes}) must be a power of two for hardware addressing"
+            )
+
+        if self.mem_init_hex_file != "":
+            if not self.mem_init_hex_file.strip() or (self.mem_init_hex_file != self.mem_init_hex_file.strip()):
+                raise ValueError(
+                    f"mem_init_hex_file must not be whitespace or contain leading/trailing spaces, got '{self.mem_init_hex_file}'"
+                )
+
+            if not self.mem_init_hex_file.endswith((".mem", ".hex")):
+                raise ValueError(
+                    f"mem_init_hex_file must have a '.mem' or '.hex' extension, got '{self.mem_init_hex_file}'"
+                )
+
+@dataclass(frozen = True, slots = True)
 class SystemConfig:
     """
     Unified top-level system configuration container for the jet engine digital twin.
@@ -508,6 +562,7 @@ class SystemConfig:
         register (RegisterConfig): AXI4-Lite memory-mapped register address offsets.
         testbench (TestbenchConfig): Hardware co-simulation execution bounds and test timeouts.
         calibration (CalibrationConfig): Offline empirical system identification hyperparameters.
+        memory (MemoryConfig): Memory attributes for its modules in system-on-chip architecture.
     """
     representation: RepresentationConfig
     simulation: SimulationConfig
@@ -519,6 +574,7 @@ class SystemConfig:
     register: RegisterConfig
     testbench: TestbenchConfig
     calibration: CalibrationConfig
+    memory: MemoryConfig
 
     def __post_init__(self) -> None:
         """
@@ -632,6 +688,10 @@ class ConfigLoader:
                 },
                 "calibration": {
                     "cooling_ratio"
+                },
+                "memory": {
+                    "mem_size_bytes",
+                    "mem_init_hex_file"
                 }
             }
 
@@ -828,6 +888,12 @@ class ConfigLoader:
             cooling_ratio = cfg["calibration"]["cooling_ratio"]
         )
 
+        # -> Memory.
+        memory_cfg = MemoryConfig(
+            mem_size_bytes = cfg["memory"]["mem_size_bytes"],
+            mem_init_hex_file = cfg["memory"]["mem_init_hex_file"]
+        )
+
         # -> System.
         cfg_dataclasses: dict[str, Any] = {
             "representation": representation_cfg,
@@ -843,6 +909,8 @@ class ConfigLoader:
             "register": register_cfg,
 
             "calibration": calibration_cfg,
+
+            "memory": memory_cfg,
 
             "testbench": testbench_cfg
         }

@@ -24,12 +24,12 @@ from numpy.typing import NDArray
 from pandas import DataFrame
 
 # ------- Customs. -------
-from scripts.calculate_metrics import CalculatedMetrics, MetricsCalculator
-from scripts.config_loader import ConfigLoader, SystemConfig
-from scripts.calibrate_gains import CalibratedGains, ConfigGainsCalibrator, GainsCalibrator
-from scripts.generate_verilog_header_file import generate_verilog_header_file
-from scripts.locate_executables import ConfigExecutableLocater, ExecutableLocater
-from scripts.run_synthesis import ConfigSynthesisRunner, SynthesisRunner
+from scripts.python.calculate_metrics import CalculatedMetrics, MetricsCalculator
+from scripts.python.config_loader import ConfigLoader, SystemConfig
+from scripts.python.calibrate_gains import CalibratedGains, ConfigGainsCalibrator, GainsCalibrator
+from scripts.python.generate_verilog_header_file import generate_verilog_header_file
+from scripts.python.locate_executables import ConfigExecutableLocater, ExecutableLocater
+from scripts.python.run_synthesis import ConfigSynthesisRunner, SynthesisRunner
 from sim_model.aircraft_engine_simulator_fixed_point import (
     AircraftEngineSimulatorFixedPoint,
     ConfigAircraftEngineSimulatorFixedPoint,
@@ -47,31 +47,43 @@ if __name__ == "__main__":
     #* -------------------------------------------------------------------------
     #* [STAGE 1] System Paths & Root Configuration (CSST)
     #* -------------------------------------------------------------------------
-    # -> System Paths.
+    #TODO Add a tree structure here.
     MAIN_DIR_PATH: Path = Path(__file__).resolve().parent
-    RTL_DIR_PATH: Path = MAIN_DIR_PATH / "rtl"
-    TB_DIR_PATH: Path = MAIN_DIR_PATH / "tb"
-    BUILD_SYNTH_DIR_PATH: Path = MAIN_DIR_PATH / "build_synth"
-    SCRIPTS_DIR_PATH: Path = MAIN_DIR_PATH / "scripts"
-    DATA_DIR_PATH: Path = MAIN_DIR_PATH / "data"
-
-    ENGINE_DIR_PATH: Path = RTL_DIR_PATH / "engine"
     CONFIG_FILE_PATH: Path = MAIN_DIR_PATH / "config.toml"
-    TCL_SCRIPT_PATH: Path = SCRIPTS_DIR_PATH / "synth.tcl"
     README_FILE_PATH: Path = MAIN_DIR_PATH / "README.md"
-    SOFTWARE_RESULTS_FILE_PATH: Path = MAIN_DIR_PATH / "software_results.csv"
+
+    BUILD_DIR_PATH = Path = MAIN_DIR_PATH / "build"
+    BUILD_SYNTH_DIR_PATH: Path = BUILD_DIR_PATH / "build_synth"
+
+    DATA_DIR_PATH: Path = MAIN_DIR_PATH / "data"
+    SOFTWARE_RESULTS_FILE_PATH: Path = DATA_DIR_PATH / "software_results.csv"
     SR30_BENCHMARK_FILE_PATH: Path = DATA_DIR_PATH / "sr30_benchmark.csv"
 
+    RTL_DIR_PATH: Path = MAIN_DIR_PATH / "rtl"
+    ENGINE_DIR_PATH: Path = RTL_DIR_PATH / "engine"
+    PICORV32_DIR_PATH: Path = RTL_DIR_PATH / "picorv32"
+    PICORV32_FILE_PATH: Path = PICORV32_DIR_PATH / "picorv32.v"
+    SOC_DIR_PATH: Path = RTL_DIR_PATH / "soc"
+    SOC_TOP_MODULE_FILE_PATH: Path = SOC_DIR_PATH / "soc_top.v"
+
+    SCRIPTS_DIR_PATH: Path = MAIN_DIR_PATH / "scripts"
+    LINT_DIR_PATH: Path = SCRIPTS_DIR_PATH / "lint"
+    VERILATOR_WAIVERS_FILE_PATH: Path = LINT_DIR_PATH / ".verilator_waivers.vlt"
+    TCL_DIR_PATH: Path = SCRIPTS_DIR_PATH / "tcl"
+    TCL_SCRIPT_PATH: Path = TCL_DIR_PATH / "synth.tcl"
+
+    TB_DIR_PATH: Path = MAIN_DIR_PATH / "tb"
+
     # -> Hardware Source Definitions.
-    TOP_MODULE: str = "aircraft_engine_simulator_top"
-    TOP_MODULE_FILE_PATH: Path = ENGINE_DIR_PATH / f"{TOP_MODULE}.v"
-    VERILOG_SRC_FILE_PATHS: list[Path] = [
+    ENGINE_TOP_MODULE: str = "aircraft_engine_simulator_top"
+    ENGINE_TOP_MODULE_FILE_PATH: Path = ENGINE_DIR_PATH / f"{ENGINE_TOP_MODULE}.v"
+    ENGINE_SRC_FILE_PATHS: list[Path] = [
         ENGINE_DIR_PATH / "clock_prescaler.v",
         ENGINE_DIR_PATH / "calculate_target_values.v",
         ENGINE_DIR_PATH / "calculate_derivatives.v",
         ENGINE_DIR_PATH / "calculate_next_steps.v",
         ENGINE_DIR_PATH / "axi4_lite.v",
-        TOP_MODULE_FILE_PATH,
+        ENGINE_TOP_MODULE_FILE_PATH,
     ]
 
     # -> Central Single Source of Truth (CSST).
@@ -203,7 +215,7 @@ if __name__ == "__main__":
         raise RuntimeError(f"Failed to write testbench configuration to '{target_config_path}': {err}") from err
 
     # Synthesizable Parameter Dictionaries.
-    ENGINE_MATH_PARAMETERS = {
+    ENGINE_MATH_PARAMETERS: dict[str, int] = {
         "INT_BIT_WIDTH": cfg.representation.int_bit_width,
         "FRACTIONAL_BIT_WIDTH": cfg.representation.fractional_bit_width,
         "AMBIENT_PRESSURE": cfg.ambient.ambient_pressure_quantized,
@@ -220,24 +232,37 @@ if __name__ == "__main__":
         "MAX_EXHAUST_GAS_TEMPERATURE": cfg.limit.max_exhaust_gas_temperature_quantized,
     }
 
-    COCOTB_PARAMETERS = {
+    COCOTB_PARAMETERS: dict[str, int] = {
         **ENGINE_MATH_PARAMETERS,
         "SYSTEM_CLK_FREQ": 25,
         "TARGET_CLK_FREQ": 1,
     }
 
-    TOP_MODULE_PARAMETERS = {
+    ENGINE_TOP_MODULE_PARAMETERS: dict[str, int] = {
         **ENGINE_MATH_PARAMETERS,
         "SYSTEM_CLK_FREQ": 100_000_000,
         "TARGET_CLK_FREQ": 1_000,
     }
 
-    # Generates Verilog Parameter Include Header (rtl/engine_top_module_params.vh).
+    SOC_TOP_MODULE_PARAMETERS: dict[str, int | str] = {
+        **ENGINE_TOP_MODULE_PARAMETERS,
+        "MEM_SIZE_BYTES": cfg.memory.mem_size_bytes,
+        "MEM_INIT_HEX_FILE": cfg.memory.mem_init_hex_file
+    }
+
+    # Generates Verilog Parameter Include Headers.
     generate_verilog_header_file(
         file_name = "engine_top_module_params.vh",
-        parameters = TOP_MODULE_PARAMETERS,
+        parameters = ENGINE_TOP_MODULE_PARAMETERS,
         verilog_header_file_dir_path = ENGINE_DIR_PATH,
     )
+
+    generate_verilog_header_file(
+        file_name = "soc_top_module_params.vh",
+        parameters = SOC_TOP_MODULE_PARAMETERS,
+        verilog_header_file_dir_path = SOC_DIR_PATH
+    )
+
 
     #* -------------------------------------------------------------------------
     #* [STAGE 5] Static Analysis & Code Quality Gates (Optional Flag)
@@ -250,7 +275,13 @@ if __name__ == "__main__":
         ruff_status: str
         ruff_path: str | None = shutil.which(cmd="ruff")
         if ruff_path is not None:
-            ruff_cmd: list[str] = ["ruff", "check", "."]
+            ruff_cmd: list[str] = [
+                "ruff",
+                "check",
+                "--config",
+                "scripts/lint/.ruff.toml",
+                "."
+            ]
             ruff_result: CompletedProcess[str] = subprocess.run(ruff_cmd, cwd=MAIN_DIR_PATH, text=True)
             ruff_status = "SUCCESS" if ruff_result.returncode == 0 else "FAILED"
             print(f"-> [{ruff_status}] Ruff")
@@ -260,17 +291,31 @@ if __name__ == "__main__":
 
         # -> Verible Verilog Syntax Lint.
         verible_status: str
-        verible_path: str | None = shutil.which(cmd="verible-verilog-lint")
+        verible_path: str | None = shutil.which(cmd = "verible-verilog-lint")
         if verible_path is not None:
-            verilog_file_paths: list[str] = [str(file_path) for file_path in VERILOG_SRC_FILE_PATHS]
-            verible_cmd: list[str] = [
-                "verible-verilog-lint",
-                "--rules_config",
-                ".rules.verible_lint",
-            ] + verilog_file_paths
-            verible_result: CompletedProcess[str] = subprocess.run(verible_cmd, cwd=MAIN_DIR_PATH, text=True)
-            verible_status = "SUCCESS" if verible_result.returncode == 0 else "FAILED"
-            print(f"-> [{verible_status}] Verible")
+            verilog_file_paths: list[str] = [
+                str(file_path)
+                for file_path in sorted(RTL_DIR_PATH.rglob("*"))
+                if file_path.is_file()
+                and file_path.suffix in {".v", ".sv"}
+                and file_path.name != "picorv32.v"
+            ]
+            if verilog_file_paths:
+                verible_cmd: list[str] = [
+                    "verible-verilog-lint",
+                    "scripts/lint/.rules.verible_lint",
+                    ".rules.verible_lint"
+                ] + verilog_file_paths
+                verible_result: CompletedProcess[str] = subprocess.run(
+                    args = verible_cmd,
+                    cwd = MAIN_DIR_PATH,
+                    text = True
+                )
+                verible_status = "SUCCESS" if verible_result.returncode == 0 else "FAILED"
+                print(f"-> [{verible_status}] Verible")
+            else:
+                verible_status = "SUCCESS"
+                print(f"-> [{verible_status}] Verible (no custom RTL files found).")
         else:
             verible_status = "NOT FOUND"
             print(f"[{verible_status}] Verible not found locally (enforced via GitHub Action 'Verible').")
@@ -289,21 +334,53 @@ if __name__ == "__main__":
             print("[NOTE] Verilator not found locally (DO-254 linting will be enforced in CI).")
 
         if verilator_executable_path is not None:
-            verilator_cmd: list[str] = [
-                str(verilator_executable_path),
-                "--lint-only",
-                "-Wall",
-                "-Wwarn-style",
-                "-Werror-WIDTH",
-                "-Werror-UNOPTFLAT",
-                "-Werror-CASEINCOMPLETE",
-                "-Werror-LATCH",
-                "-I" + str(ENGINE_DIR_PATH),
-                str(TOP_MODULE_FILE_PATH),
+            rtl_include_flags: list[str] = [
+                f"-I{d}"
+                for d in [
+                    RTL_DIR_PATH,
+                    *sorted(dir for dir in RTL_DIR_PATH.rglob("*")
+                    if dir.is_dir())
+                ]
             ]
-            verilator_result: CompletedProcess[str] = subprocess.run(verilator_cmd, cwd=MAIN_DIR_PATH, text=True)
-            verilator_status = "SUCCESS" if verilator_result.returncode == 0 else "FAILED"
+
+            verilator_waiver_args: list[str] = [str(VERILATOR_WAIVERS_FILE_PATH)] if VERILATOR_WAIVERS_FILE_PATH.is_file() else []
+
+            # Lints each top module.
+            verilator_targets: list[tuple[str, Path]] = [
+                ("aircraft_engine_simulator_top", ENGINE_TOP_MODULE_FILE_PATH),
+                ("soc_top", SOC_TOP_MODULE_FILE_PATH)
+            ]
+
+            verilator_passed: bool = True
+            for top_module_name, top_module_file_path in verilator_targets:
+                verilator_cmd: list[str] = [
+                    str(verilator_executable_path),
+                    "--lint-only",
+                    "-Wall",
+                    "-Wwarn-style",
+                    "-Werror-WIDTH",
+                    "-Werror-UNOPTFLAT",
+                    "-Werror-CASEINCOMPLETE",
+                    "-Werror-LATCH",
+                    "--top-module",
+                    top_module_name,
+                    *rtl_include_flags,
+                    *verilator_waiver_args,
+                    "-v",
+                    str(PICORV32_FILE_PATH),
+                    str(top_module_file_path)
+                ]
+                verilator_result: CompletedProcess[str] = subprocess.run(
+                    args = verilator_cmd,
+                    cwd = MAIN_DIR_PATH,
+                    text = True
+                )
+                if verilator_result.returncode != 0:
+                    verilator_passed = False
+
+            verilator_status = "SUCCESS" if verilator_passed else "FAILED"
             print(f"-> [{verilator_status}] Verilator")
+
         else:
             verilator_status = "NOT FOUND"
             print(f"[{verilator_status}] Verilator not found locally (enforced via GitHub Action 'Verilator').")
@@ -314,12 +391,10 @@ if __name__ == "__main__":
         if mypy_path is not None:
             mypy_cmd: list[str] = [
                 "mypy",
-                "--config-file",
+                "scripts/lint/pyproject.toml",
                 "pyproject.toml",
-                "scripts",
-                "sim_model",
-                "tb",
-                "main.py",
+                "--no-incremental",
+                "."
             ]
             mypy_result: CompletedProcess[str] = subprocess.run(mypy_cmd, cwd=MAIN_DIR_PATH, text=True)
             mypy_status = "SUCCESS" if mypy_result.returncode == 0 else "FAILED"
@@ -329,7 +404,10 @@ if __name__ == "__main__":
             print(f"[{mypy_status}] Mypy not found locally (enforced via GitHub Action 'Mypy').")
 
         # Enforces zero-warning policy across linters.
-        if (ruff_status != "FAILED") and (verible_status != "FAILED") and (verilator_status != "FAILED"):
+        if (ruff_status != "FAILED") and \
+           (verible_status != "FAILED") and \
+           (verilator_status != "FAILED") and \
+           (mypy_status != "FAILED"):
             print("--> Linting passed! <--")
         else:
             print("--> Linting failed! <--")
@@ -653,15 +731,16 @@ if __name__ == "__main__":
     runner: Runner = get_runner("icarus")
 
     runner.build(
-        sources = VERILOG_SRC_FILE_PATHS,
-        hdl_toplevel = TOP_MODULE,
+        sources = ENGINE_SRC_FILE_PATHS,
+        hdl_toplevel = ENGINE_TOP_MODULE,
         includes = [ENGINE_DIR_PATH],
         parameters = COCOTB_PARAMETERS,
         always = True,
+        build_dir = BUILD_DIR_PATH
     )
 
     runner.test(
-        hdl_toplevel = TOP_MODULE,
+        hdl_toplevel = ENGINE_TOP_MODULE,
         test_module = "test_engine",
         test_dir = TB_DIR_PATH,
         testcase = args.test

@@ -1,5 +1,5 @@
 
-#* scripts/locate_executables.py
+#* scripts/python/locate_executables.py
 
 #* ======= Libraries =======
 # ------- Natives. -------

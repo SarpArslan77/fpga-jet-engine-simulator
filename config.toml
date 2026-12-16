@@ -49,3 +49,7 @@ axi_decoupled_delay_cycles = 3
 
 [calibration]
 cooling_ratio = 0.40 #TODO scientifically find these value out.
+
+[memory]
+mem_size_bytes = 16384
+mem_init_hex_file = ""

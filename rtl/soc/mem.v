@@ -55,8 +55,10 @@ module mem #(
     output reg [1:0] s_axi_rresp
 );
     // ------- Local Parameters. --------
-    localparam [TOTAL_BIT_WIDTH-1:0] MEM_WORD_COUNT = MEM_SIZE_BYTES / 4;
-    localparam [TOTAL_BIT_WIDTH-1:0] WORD_ADDR_WIDTH = $clog2(MEM_WORD_COUNT);
+    localparam MEM_BYTES_PER_WORD = TOTAL_BIT_WIDTH / 8;
+    localparam MEM_WORD_COUNT = MEM_SIZE_BYTES / MEM_BYTES_PER_WORD;
+    localparam BYTE_OFFSET_WIDTH = $clog2(MEM_BYTES_PER_WORD);
+    localparam WORD_ADDR_WIDTH = $clog2(MEM_WORD_COUNT);
 
     // ------- Registers. -------
     // -> Memory.
@@ -64,7 +66,7 @@ module mem #(
 
     // -> AXI4-Lite.
     reg aw_received;
-    reg [TOTAL_BIT_WIDTH-1:0] latched_awaddr;
+    reg [WORD_ADDR_WIDTH-1:0] latched_awaddr;
     reg w_received;
     reg [TOTAL_BIT_WIDTH-1:0] latched_wdata;
     reg [3:0] latched_wstrb;
@@ -77,12 +79,17 @@ module mem #(
     wire addr_available = aw_received || aw_handshake;
     wire data_available = w_received || w_handshake;
 
-    wire [TOTAL_BIT_WIDTH-1:0] write_addr = aw_received ? latched_awaddr : s_axi_awaddr;
-    wire [TOTAL_BIT_WIDTH-1:0] write_data = w_received ? latched_wdata : s_axi_wdata;
-    wire [3:0] write_strb = w_received ? latched_wstrb : s_axi_wstrb;
+    wire [WORD_ADDR_WIDTH-1:0] write_addr = aw_received
+        ? latched_awaddr
+        : s_axi_awaddr[(BYTE_OFFSET_WIDTH + WORD_ADDR_WIDTH)-1 : BYTE_OFFSET_WIDTH];
+    wire [TOTAL_BIT_WIDTH-1:0] write_data = w_received
+        ? latched_wdata
+        : s_axi_wdata;
+    wire [3:0] write_strb = w_received
+        ? latched_wstrb
+        : s_axi_wstrb;
 
     // -> Word Calculation.
-    wire [WORD_ADDR_WIDTH-1:0] write_word_idx = write_addr[(2 + WORD_ADDR_WIDTH)-1:2];
     wire [WORD_ADDR_WIDTH-1:0] read_word_idx = s_axi_araddr[(2 + WORD_ADDR_WIDTH)-1:2];
 
     // Sinks unreferenced AXI address bits and protection qualifiers.
@@ -105,7 +112,7 @@ module mem #(
             s_axi_bvalid <= 0;
 
             aw_received <= 0;
-            latched_awaddr <= {TOTAL_BIT_WIDTH{1'b0}};
+            latched_awaddr <= {WORD_ADDR_WIDTH{1'b0}};
             w_received <= 0;
             latched_wdata <= {TOTAL_BIT_WIDTH{1'b0}};
             latched_wstrb <= 4'b0000;
@@ -116,7 +123,7 @@ module mem #(
                 // Manages address (AW) channel.
                 if (!aw_received) begin
                     if (s_axi_awvalid && s_axi_awready) begin
-                        latched_awaddr <= s_axi_awaddr;
+                        latched_awaddr <= s_axi_awaddr[(BYTE_OFFSET_WIDTH + WORD_ADDR_WIDTH)-1: BYTE_OFFSET_WIDTH];
                         aw_received <= 1;
                         s_axi_awready <= 0;
                     end
@@ -150,10 +157,10 @@ module mem #(
                 if (!IS_MEM_READ_ONLY) begin
                     s_axi_bresp <= 2'b00;
 
-                    if (write_strb[0]) mem[write_word_idx][7:0] <= write_data[7:0];
-                    if (write_strb[1]) mem[write_word_idx][15:8] <= write_data[15:8];
-                    if (write_strb[2]) mem[write_word_idx][23:16] <= write_data[23:16];
-                    if (write_strb[3]) mem[write_word_idx][31:24] <= write_data[31:24];
+                    if (write_strb[0]) mem[write_addr][7:0] <= write_data[7:0];
+                    if (write_strb[1]) mem[write_addr][15:8] <= write_data[15:8];
+                    if (write_strb[2]) mem[write_addr][23:16] <= write_data[23:16];
+                    if (write_strb[3]) mem[write_addr][31:24] <= write_data[31:24];
                 end
                 else begin
                     s_axi_bresp <= 2'b10;
@@ -194,7 +201,7 @@ module mem #(
     end
 
     // ------- ROM. -------
-    if (MEM_INIT_HEX_FILE != "") begin
+    if (MEM_INIT_HEX_FILE != "") begin: gen_mem_init
         initial begin
             $readmemh(
                 MEM_INIT_HEX_FILE,

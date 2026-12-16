@@ -1,5 +1,5 @@
 
-#* scripts/calculate_metrics.py
+#* scripts/python/alculate_metrics.py
 
 #* ======= Libraries =======
 # ------- Native. -------

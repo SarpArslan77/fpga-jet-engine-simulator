@@ -3,7 +3,7 @@
 `timescale 1ns / 1ps
 
 //* ======= AXI4-Lite Interconnect Module =======
-module axi4_lie_interconnect #(
+module axi4_lite_interconnect #(
     parameter [31:0] TOTAL_BIT_WIDTH = 32
 )(
     // ------- Inputs. -------
@@ -241,6 +241,9 @@ module axi4_lie_interconnect #(
                 s_axi_rdata = 32'hDEAD_BEEF;
                 s_axi_rresp = 2'b11;
             end
+
+            // Safe idle defaults are already assigned above
+            default: ;
         endcase
     end
 
@@ -334,6 +337,9 @@ module axi4_lie_interconnect #(
                 s_axi_bresp = 2'b11;
                 s_axi_bvalid = 1'b1;
             end
+
+            // Safe idle defaults are already assigned above
+            default: ;
         endcase
     end
 endmodule

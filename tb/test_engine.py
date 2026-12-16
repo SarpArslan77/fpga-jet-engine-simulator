@@ -837,7 +837,6 @@ class EngineTester:
         await self._run_aw_before_w_scenario(
             dut = dut,
             addr = self._cfg.addr_fuel_flow_cmd,
-            delay_cycles = 3, #TODO Should this be hardcoded? How is exactly 3 defined.
             data = (40 << self._cfg.fractional_bit_width),
             wstrb = 0xF
         )
@@ -849,7 +848,6 @@ class EngineTester:
             dut = dut,
             data = (60 << self._cfg.fractional_bit_width),
             wstrb = 0xF,
-            delay_cycles = 3, #TODO UP TODO
             addr = self._cfg.addr_fuel_flow_cmd
         )
 

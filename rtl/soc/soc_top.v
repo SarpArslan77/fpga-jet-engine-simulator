@@ -14,7 +14,6 @@ module soc_top #(
 
     // -> Memory.
     parameter [31:0] MEM_SIZE_BYTES = `MEM_SIZE_BYTES,
-    parameter IS_MEM_READ_ONLY = `IS_MEM_READ_ONLY,
     parameter MEM_INIT_HEX_FILE = `MEM_INIT_HEX_FILE,
 
     // -> Engine.
@@ -76,12 +75,10 @@ module soc_top #(
     wire cpu_axi_rready;
     wire cpu_axi_awready;
     wire cpu_axi_wready;
-    wire [1:0] cpu_axi_bresp;
     wire cpu_axi_bvalid;
     wire cpu_axi_arready;
     wire cpu_axi_rvalid;
     wire [TOTAL_BIT_WIDTH-1:0] cpu_axi_rdata;
-    wire [1:0] cpu_axi_rresp;
 
     // -> CPU -> Slaves (Common).
     wire [TOTAL_BIT_WIDTH-1:0] m_axi_awaddr;
@@ -169,12 +166,12 @@ module soc_top #(
         // ~> CPU.
         .s_axi_awready(cpu_axi_awready),
         .s_axi_wready(cpu_axi_wready),
-        .s_axi_bresp(cpu_axi_bresp),
+        .s_axi_bresp(),
         .s_axi_bvalid(cpu_axi_bvalid),
         .s_axi_arready(cpu_axi_arready),
         .s_axi_rvalid(cpu_axi_rvalid),
         .s_axi_rdata(cpu_axi_rdata),
-        .s_axi_rresp(cpu_axi_rresp),
+        .s_axi_rresp(),
 
         // ~> Slaves (Common).
         .m_axi_awaddr(m_axi_awaddr),
@@ -221,12 +218,16 @@ module soc_top #(
         // ~> AXI4-Lite.
         .mem_axi_awready(cpu_axi_awready),
         .mem_axi_wready(cpu_axi_wready),
-        .mem_axi_bresp(cpu_axi_bresp),
         .mem_axi_bvalid(cpu_axi_bvalid),
         .mem_axi_arready(cpu_axi_arready),
         .mem_axi_rvalid(cpu_axi_rvalid),
         .mem_axi_rdata(cpu_axi_rdata),
-        .mem_axi_rresp(cpu_axi_rresp),
+
+        // ~> Unuseds.
+        .pcpi_wr(0),
+        .pcpi_rd(0),
+        .pcpi_wait(0),
+        .pcpi_ready(0),
 
         // Output.
         .trap(trap),
@@ -244,14 +245,23 @@ module soc_top #(
         .mem_axi_arvalid(cpu_axi_arvalid),
         .mem_axi_rready(cpu_axi_rready),
 
-        .irq({31'b0, irq})
+        .irq({31'b0, irq}),
+
+        // ~> Unuseds.
+        .pcpi_valid(),
+        .pcpi_insn(),
+        .pcpi_rs1(),
+        .pcpi_rs2(),
+        .eoi(),
+        .trace_valid(),
+        .trace_data()
     );
 
     // -> Memory.
     mem #(
         .TOTAL_BIT_WIDTH(TOTAL_BIT_WIDTH),
         .MEM_SIZE_BYTES(MEM_SIZE_BYTES),
-        .IS_MEM_READ_ONLY(IS_MEM_READ_ONLY),
+        .IS_MEM_READ_ONLY(0),
         .MEM_INIT_HEX_FILE(MEM_INIT_HEX_FILE)
     ) inst_mem (
         // Inputs.

@@ -1,5 +1,5 @@
 
-#* scripts/run_vivado.py
+#* scripts/python/run_vivado.py
 
 #* ======= Libraries =======
 # ------- Natives. -------
@@ -81,14 +81,14 @@ class SynthesisRunner:
         #   - True: Raises 'subprocess.CalledProcessError' and crashes.
         #   - False: Suppresses automatic crash.
         #? text: True -> Tells Python to decode the raw binary byte streams into strings.
-        result: CompletedProcess[str] = subprocess.run( 
+        result: CompletedProcess[str] = subprocess.run(
             cmd,
             cwd = self._cfg.build_synth_dir_path,
             capture_output = True,
             check = False,
             text = True
         )
-        
+
         # Checks whether any failure happened.
         if result.returncode != 0:
             print()
@@ -96,7 +96,7 @@ class SynthesisRunner:
             print(result.stdout)
             print(result.stderr)
             raise RuntimeError(f"Vivado failed with exit code {result.returncode}. See output above.")
-        
+
         if not should_update_readme:
             print("Vivado process finished successfully.")
 
@@ -106,26 +106,26 @@ class SynthesisRunner:
         ) -> None:
             """
             Sanitizes sensitive local machine metadata and absolute paths from Vivado reports.
-    
+
             Inspects generated Static Timing Analysis ('timing.rpt') and resource utilization
             ('utilization.rpt') files in-place. Replaces local computer network hostnames,
             operating system build numbers, and user-specific filesystem directory paths with
             generic, anonymized placeholders to prevent information disclosure in public repositories.
-    
+
             Args:
                 report_file_name (str): Target report's file name ('utilization.rpt' or 'timing.rpt').
-    
+
             Returns:
                 None
             """
             report_file_path: Path = self._cfg.build_synth_dir_path / report_file_name
-    
+
             if report_file_path.is_file():
                 report: str = report_file_path.read_text(
                     encoding = "utf-8",
                     errors = "replace"
                 )
-    
+
                 # Cleans specific patterns in the reports.
                 hostname_pattern: str = r"\|\s*Host\s*:.*"
                 hostname_cleaned_report: str = re.sub(
@@ -133,14 +133,14 @@ class SynthesisRunner:
                     repl = r"| Host         : [ANONYMIZED_BUILD_HOST]",
                     string = report
                 )
-    
+
                 local_path_pattern: str = r"\{?[a-zA-Z]:[/\\].*?[/\\]([^}\s\r\n]+\.rpt)\}?"
                 local_path_cleaned_report: str = re.sub(
                     pattern = local_path_pattern,
-                    repl = r"[PROJECT_ROOT]/build_synth/\1",
+                    repl = r"[PROJECT_ROOT]/build/synth/\1",
                     string = hostname_cleaned_report
                 )
-    
+
                 report_file_path.write_text(
                     data = local_path_cleaned_report,
                     encoding = "utf-8"
@@ -167,11 +167,11 @@ class SynthesisRunner:
         for file_name in stray_files:
             stray_file_path: Path = self._cfg.main_dir_path / file_name
             destination_file_path: Path = self._cfg.build_synth_dir_path / file_name
-        
+
             if stray_file_path.exists():
                 if destination_file_path.exists():
                     destination_file_path.unlink()
-        
+
                 #? .move(): Moves a file or directory.
                 shutil.move(
                     src = str(stray_file_path),
@@ -205,7 +205,7 @@ class SynthesisRunner:
         if lut_metrics:
             metrics["lut_used"] = int(lut_metrics.group(1))
             metrics["lut_avail"] = int(lut_metrics.group(2))
-        
+
             if metrics["lut_avail"] > 0:
                 metrics["lut_util"] = (metrics["lut_used"] / metrics["lut_avail"]) * 100.0
 
@@ -238,7 +238,7 @@ class SynthesisRunner:
         if ff_match:
             metrics["ff_used"] = int(ff_match.group(1))
             metrics["ff_avail"] = int(ff_match.group(2))
-        
+
             if metrics["ff_avail"] > 0:
                 metrics["ff_util"] = (metrics["ff_used"] / metrics["ff_avail"]) * 100.0
 
@@ -272,7 +272,7 @@ class SynthesisRunner:
         if dsp_match:
             metrics["dsp_used"] = int(dsp_match.group(1))
             metrics["dsp_avail"] = int(dsp_match.group(2))
-    
+
             if metrics["dsp_avail"] > 0:
                 metrics["dsp_util"] = (metrics["dsp_used"] / metrics["dsp_avail"]) * 100.0
 
@@ -307,7 +307,7 @@ class SynthesisRunner:
                 encoding = "utf-8",
                 errors = "replace"
             )
-        
+
             #? re.search(): Scans the entire text looking for first place where the pattern matches.
             # Extracts the device name from the header.
             device_name: Match[str] | None = re.search(
@@ -319,7 +319,7 @@ class SynthesisRunner:
                 #       - '0': Returns entire matched pattern.
                 #       - '1': Returns whatever was captured inside the first set of parantheses.
                 metrics["device"] = device_name.group(1)
-        
+
             # Parses lut metrics.
             lut_updated_metrics: dict[str, Any] = self.___parse_lut_metrics(
                 text = text,
@@ -398,22 +398,22 @@ class SynthesisRunner:
         #? re.IGNORECASE: Makes the search case-insensitive.
         # Worst Negative Slack (WNS).
         wns_match: Match[str] | None = re.search(
-            pattern = r"Setup\s*:\s*\d+\s*Failing Endpoints,\s*Worst Slack\s*([-]?[\d\.]+)ns", 
-            string = text, 
-            flags = re.IGNORECASE    
+            pattern = r"Setup\s*:\s*\d+\s*Failing Endpoints,\s*Worst Slack\s*([-]?[\d\.]+)ns",
+            string = text,
+            flags = re.IGNORECASE
         )
-        
+
         if wns_match:
             wns = float(wns_match.group(1))
             metrics["wns"] = wns
             achieved_period_ns = metrics["target_period_ns"] - wns
-        
+
             # Avoids division by zero, if critical path is broken.
             if (achieved_period_ns > 0):
                 metrics["f_max_mhz"] = round((1000.0 / achieved_period_ns), 2)
             else:
                 metrics["f_max_mhz"] = 0.0
-        
+
             metrics["timing_met"] = (wns >= 0.0)
 
         return metrics
@@ -444,7 +444,7 @@ class SynthesisRunner:
                 encoding = "utf-8",
                 errors = "replace"
             )
-        
+
             # Parses clock metrics.
             clk_updated_metrics: dict[str, Any] = self.___parse_clk_metrics(
                 text = text,
@@ -458,7 +458,7 @@ class SynthesisRunner:
             )
 
             return wns_updated_metrics
-            
+
         else:
             print(f"Warning: Timing report not found at '{timing_report_file_path}'")
 
@@ -492,21 +492,21 @@ class SynthesisRunner:
 
             "lut_used": 0,
             "lut_avail": 0,
-            "lut_util": 0.0, 
+            "lut_util": 0.0,
 
             "ff_used": 0,
             "ff_avail": 0,
-            "ff_util": 0.0, 
+            "ff_util": 0.0,
 
             "dsp_used": 0,
-            "dsp_avail": 0, 
+            "dsp_avail": 0,
             "dsp_util": 0.0,
 
             "target_period_ns": target_period_ns,
             "target_freq_mhz": round((1_000 / target_period_ns), 3),
-            "wns": 0.0, 
-            "f_max_mhz": 0.0, 
-            "timing_met": False    
+            "wns": 0.0,
+            "f_max_mhz": 0.0,
+            "timing_met": False
         }
 
         # Parses resource utilization.
@@ -559,7 +559,7 @@ class SynthesisRunner:
 | **Achieved Clock ($F_{{\\text{{max}}}}$)** | **{metrics.get('f_max_mhz', 0.0):.2f} MHz** | - | - |
 | **Worst Negative Slack (WNS)** | **{metrics.get('wns', 0.0):+.3f} ns** | - | **{status_badge}** |
 
-*Raw Vivado implementation reports: [`build_synth/utilization.rpt`](build_synth/utilization.rpt) and [`build_synth/timing.rpt`](build_synth/timing.rpt).*"""
+*Raw Vivado implementation reports: [`build/synth/utilization.rpt`](build/synth/utilization.rpt) and [`build/synth/timing.rpt`](build/synth/timing.rpt).*"""
 
         content: str = self._cfg.readme_file_path.read_text(encoding = "utf-8")
         pattern: str = r"(<!-- SYNTH_TABLE_START -->)(.*?)(<!-- SYNTH_TABLE_END -->)"
@@ -688,6 +688,6 @@ class SynthesisRunner:
 
         # Updates README.md.
         if should_update_readme:
-            self._update_readme(metrics = metrics) 
+            self._update_readme(metrics = metrics)
 
         return float(metrics["wns"])
