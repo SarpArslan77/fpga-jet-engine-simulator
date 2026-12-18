@@ -1,25 +1,56 @@
 # ==============================================================================
-# GITHUB LINGUIST LANGUAGE FILTER (Python, Makefile, Verilog, Tcl, SystemVerilog)
+# 1. LINE ENDING NORMALIZATION (CROSS-PLATFORM REPO HYGIENE)
 # ==============================================================================
+* text=auto eol=lf
+*.bat text eol=crlf
 
-# 1. EXCLUDE UNWANTED FILE TYPES FROM CREATING AN "OTHER" CATEGORY
+# ==============================================================================
+# 2. EXCLUDE GENERATED, ARTIFACT & BENCHMARK FILES
+# ==============================================================================
 *.sh                    linguist-vendored
 *.deb                   linguist-vendored
 *.csv                   linguist-generated
 *.xml                   linguist-generated
 *.rpt                   linguist-generated
+*.mem                   linguist-generated
+*.hex                   linguist-generated
+build/**                linguist-vendored
 build_synth/**          linguist-vendored
 sim_build/**            linguist-vendored
 data/**                 linguist-vendored
+docs/**                 linguist-documentation
 
-# 2. TRIM EXCESSIVE PYTHON SO MAKEFILE, TCL & SYSTEMVERILOG STAY ABOVE 1%
-# (Excludes heavy co-sim tests/models from byte count while keeping main.py & scripts)
+# ==============================================================================
+# 3. VENDOR THIRD-PARTY HARDWARE IP
+# ==============================================================================
+# Exclude external CPU core so stats reflect your custom digital twin RTL
+rtl/picorv32/**         linguist-vendored
+
+# ==============================================================================
+# 4. TRIM AUXILIARY PYTHON (TOOLING & INFRASTRUCTURE)
+# ==============================================================================
 tb/**                   linguist-vendored
+scripts/python/**       linguist-vendored
+scripts/lint/**         linguist-vendored
 
-# 3. EXPLICITLY CLASSIFY & ENFORCE THE 5 ALLOWED LANGUAGES
-Makefile                linguist-detectable=true linguist-language=Makefile
-*.tcl                   linguist-detectable=true linguist-language=Tcl
+# ==============================================================================
+# 5. DETECTABLE PRIMARY LANGUAGES (FPGA RTL, FIRMWARE & REFERENCE MODEL)
+# ==============================================================================
+
+# Hardware Description
 *.v                     linguist-detectable=true linguist-language=Verilog
 *.vh                    linguist-detectable=true linguist-language=Verilog
 *.sv                    linguist-detectable=true linguist-language=SystemVerilog
+
+# Software & Firmware (Bare-metal RISC-V ECU / FADEC)
+*.s                     linguist-detectable=true linguist-language=Assembly
+*.S                     linguist-detectable=true linguist-language=Assembly
+*.c                     linguist-detectable=true linguist-language=C
+*.h                     linguist-detectable=true linguist-language=C
+
+# Reference Math Models & Pipeline Orchestration
 *.py                    linguist-detectable=true linguist-language=Python
+
+# Build System & Hardware Automation
+Makefile                linguist-detectable=true linguist-language=Makefile
+*.tcl                   linguist-detectable=true linguist-language=Tcl
