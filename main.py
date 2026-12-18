@@ -39,7 +39,7 @@ from sim_model.aircraft_engine_simulator_floating import (
     ConfigAircraftEngineSimulatorFloating,
 )
 from sim_model.engine_datapath_fixed_point import ConfigEngineDatapathFixedPoint, EngineDatapathFixedPoint
-from sim_model.graph_visualizer import ConfigGraphVisualizer, GraphVisualizer
+from scripts.python.graph_visualizer import ConfigGraphVisualizer, GraphVisualizer
 from sim_model.verify_physical_realism import ConfigPhysicalRealismVerifier, PhysicalRealismVerifier
 
 #* ======= Main Pipeline =======
