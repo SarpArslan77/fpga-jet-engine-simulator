@@ -7,11 +7,11 @@ __pycache__/
 /.mypy_cache/
 
 # Simulation results.
-software_results.csv
+data/software_results.csv
 
 #* ======= Hardware Simulation =======
 # Cocotb build output directory.
-sim_build/
+build/sim/
 
 # Simulation test outputs & XML JUnit reports.
 results.xml
@@ -22,7 +22,7 @@ results.xml
 *.fst
 *.wdb
 
-#* ======= FPGA Synthesis =======
+#* ======= Vivado =======
 # Vivado temporary directories.
 .Xil/
 **/.Xil/
@@ -35,7 +35,11 @@ vivado*.jou
 
 # Vivado synthesis scratch files.
 clockinfo.txt
+clockInfo.txt
 dfx_runtime.txt
+
+# Vivado project built files.
+build/project/
 
 #* ======= Auto-Generated Pipeline Artifacts =======
 # Generated testbench configurations.
@@ -44,10 +48,9 @@ tb/config.json
 #* ======= Helper Files & Directories =======
 test.py
 todo.py
-scripts/combined_code.txt
-scripts/code_to_txt.py
+scripts/dev/
 
-old_branches
+old_branches/
 
 #* ======= OS =======
 *.swp

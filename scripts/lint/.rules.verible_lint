@@ -12,3 +12,6 @@
 
 # Allows combinational logic using always '@(*)'.
 -always-comb
+
+# Flags [0:N-1] on memory/array declarations (SystemVerilog-only).
+-unpacked-dimensions-range-ordering

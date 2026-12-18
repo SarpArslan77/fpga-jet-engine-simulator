@@ -49,7 +49,7 @@ class ConfigPhysicalRealismVerifier:
         mass_overflow_cooling_gain_quantized (int): Pre-quantized airflow cooling gain ($K_{\text{cool}}$)
             mapping spool rotation to mass-airflow cooling [raw $Q16.16$ LSBs].
         combustion_base_temperature_quantized (int): Pre-quantized active combustion baseline offset
-            ($T_{\text{comb\_base}}$) [raw $Q16.16$ LSBs].
+            ($T_{\text{comb\\_base}}$) [raw $Q16.16$ LSBs].
         sr30_benchmarck_file_path (Path): Filesystem path where simulated equilibrium
             operating line telemetry is exported.
     """

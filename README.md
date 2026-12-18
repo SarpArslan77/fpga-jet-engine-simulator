@@ -76,6 +76,7 @@ make sweep SWEEP_LOW_PERIOD=1.5 SWEEP_HIGH_PERIOD=8.0
 
 ## FPGA Implementation & Synthesis Benchmarks
 
+<!-- SYNTH_TABLE_START -->
 | Metric / Hardware Resource | Used | Available (xc7a35tcpg236-1) | Utilization [%] |
 | :--- | :--- | :--- | :--- |
 | Slice LUTs (Logic) | 1,175 | 20,800 | 5.65 % |
@@ -85,7 +86,8 @@ make sweep SWEEP_LOW_PERIOD=1.5 SWEEP_HIGH_PERIOD=8.0
 | Achieved Clock ($F_{\text{max}}$) | 91.09 MHz | - | - |
 | Worst Negative Slack (WNS) | +0.022 ns | - | Timing Met |
 
-Raw Vivado implementation reports: `build_synth/utilization.rpt` and `build_synth/timing.rpt`.
+*Raw Vivado implementation reports: [`build/synth/utilization.rpt`](build/synth/utilization.rpt) and [`build/synth/timing.rpt`](build/synth/timing.rpt).*
+<!-- SYNTH_TABLE_END -->
 
 ---
 

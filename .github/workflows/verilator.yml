@@ -1,4 +1,3 @@
-
 #* .github/workflows/verilator.yml
 
 name: Verilator Semantic Lint
@@ -31,7 +30,7 @@ jobs:
             rtl:
               - "rtl/**.v"
               - "rtl/**.vh"
-              - ".rules.verible_lint"
+              - "scripts/lint/.verilator_waivers.vlt"
 
       - name: Install Verilator
         if: steps.filter.outputs.rtl == 'true' || github.event_name == 'workflow_dispatch'
@@ -48,7 +47,7 @@ jobs:
 
       - name: Lint RTL with strict DO-254 rules
         if: steps.filter.outputs.rtl == 'true' || github.event_name == 'workflow_dispatch'
-        #? -Irtl: Tells Verilator to look into directory for included files.
+        #? -Irtl/engine: Tells Verilator to look into directory for included files.
         run: |
           verilator --lint-only -Wall \
             -Wwarn-style \
@@ -56,4 +55,6 @@ jobs:
             -Werror-UNOPTFLAT \
             -Werror-CASEINCOMPLETE \
             -Werror-LATCH \
-            -Irtl rtl/aircraft_engine_simulator_top.v
+            -Irtl/engine \
+            scripts/lint/.verilator_waivers.vlt \
+            rtl/engine/aircraft_engine_simulator_top.v

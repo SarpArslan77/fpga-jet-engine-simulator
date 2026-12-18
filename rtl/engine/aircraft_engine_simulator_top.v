@@ -1,8 +1,8 @@
 
-//* rtl/aircraft_engine_simulator_top.v
+//* rtl/engine/aircraft_engine_simulator_top.v
 
 //* ======= Included Scripts =======
-`include "top_module_params.vh"
+`include "engine_top_module_params.vh"
 
 `timescale 1ns / 1ps
 
@@ -18,51 +18,56 @@ module aircraft_engine_simulator_top #(
     parameter [31:0] FRACTIONAL_BIT_WIDTH = `FRACTIONAL_BIT_WIDTH,
 
     // -> Ambient Conditions.
-    parameter signed [31:0] AMBIENT_PRESSURE = `AMBIENT_PRESSURE, // 101.3 kPa.
-    parameter signed [31:0] AMBIENT_TEMPERATURE = `AMBIENT_TEMPERATURE, // 15.0 *C.
+    parameter signed [31:0] AMBIENT_PRESSURE = `AMBIENT_PRESSURE, // [kPa].
+    parameter signed [31:0] AMBIENT_TEMPERATURE = `AMBIENT_TEMPERATURE, // [*C].
 
     // -> Gains.
-    parameter signed [31:0] SPEED_GAIN_COEFF = `SPEED_GAIN_COEFF, // 1.0.
+    parameter signed [31:0] SPEED_GAIN_COEFF = `SPEED_GAIN_COEFF,
     parameter signed [31:0] COMPRESSOR_PRESSURE_GAIN = `COMPRESSOR_PRESSURE_GAIN,
     parameter signed [31:0] COMBUSTION_HEAT_GAIN = `COMBUSTION_HEAT_GAIN,
     parameter signed [31:0] MASS_OVERFLOW_COOLING_GAIN = `MASS_OVERFLOW_COOLING_GAIN,
     parameter signed [31:0] COMBUSTION_BASE_TEMPERATURE = `COMBUSTION_BASE_TEMPERATURE,
 
     // -> Time Constants (Inertia).
-    parameter signed [31:0] PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST = `PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST, // 1.5s.
-    parameter signed [31:0] PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST = `PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST, // 0.15s.
-    parameter signed [31:0] PRE_CALCULATED_THERMAL_TIME_CONST = `PRE_CALCULATED_THERMAL_TIME_CONST, // 0.8s.
+    parameter signed [31:0] PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST = `PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST, // [s].
+    parameter signed [31:0] PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST = `PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST, // [s].
+    parameter signed [31:0] PRE_CALCULATED_THERMAL_TIME_CONST = `PRE_CALCULATED_THERMAL_TIME_CONST, // [s].
 
     // -> Engine Limits.
-    parameter signed [31:0] MAX_ROTATIONAL_SPEED = `MAX_ROTATIONAL_SPEED, // 110.0%.
-    parameter signed [31:0] max_exhaust_gas_temperature = `max_exhaust_gas_temperature // 1100.0 *C.
+    parameter signed [31:0] MAX_ROTATIONAL_SPEED = `MAX_ROTATIONAL_SPEED, // [%].
+    parameter signed [31:0] MAX_EXHAUST_GAS_TEMPERATURE = `MAX_EXHAUST_GAS_TEMPERATURE // [*C].
 )(
     // ------- Inputs. -------
-    // -> System Signals.
     input wire s_axi_aclk, s_axi_aresetn,
 
     // -> AXI4-Lite Slave Channels.
-    // AW.
+    // Write Address (AW).
     input wire [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] s_axi_awaddr,
     input wire [2:0] s_axi_awprot,
     input wire s_axi_awvalid,
 
+    // Write Data (W).
     input wire [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] s_axi_wdata,
     input wire [3:0] s_axi_wstrb,
     input wire s_axi_wvalid,
 
+    // Write Response (B).
     input wire s_axi_bready,
 
+    // Read Address (AR).
     input wire [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] s_axi_araddr,
     input wire [2:0] s_axi_arprot,
     input wire s_axi_arvalid,
 
+    // Read Data (R).
     input wire s_axi_rready,
 
     // ------- Outputs. -------
     // -> Currents.
     output wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] current_fuel_flow,
-    output wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] current_speed, current_pressure, current_temperature,
+    output wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] current_speed,
+    output wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] current_pressure,
+    output wire signed [(INT_BIT_WIDTH + FRACTIONAL_BIT_WIDTH)-1:0] current_temperature,
 
     // -> AXI4-Lite Slave Channels.
     // AW.
@@ -88,7 +93,10 @@ module aircraft_engine_simulator_top #(
     output wire fault_sensor_corruption,
 
     // -> Flags.
-    output wire is_engine_broken
+    output wire is_engine_broken,
+
+    // -> Interrupt Request.
+    output wire irq
 );
     // ------- Local Parameters. -------
     // -> Data Representation.
@@ -112,8 +120,8 @@ module aircraft_engine_simulator_top #(
     reg is_engine_broken_r;
 
     // -> States.
-    reg [$clog2(TOTAL_STATE_COUNT+1)-1:0] current_state;
-    reg [$clog2(TOTAL_STATE_COUNT+1)-1:0] next_state;
+    reg [$clog2(TOTAL_STATE_COUNT)-1:0] current_state;
+    reg [$clog2(TOTAL_STATE_COUNT)-1:0] next_state;
 
     // -> Gains.
     reg signed [TOTAL_BIT_WIDTH-1:0] speed_gain_coeff_r;
@@ -159,6 +167,9 @@ module aircraft_engine_simulator_top #(
     assign clk = s_axi_aclk;
     assign rst = !s_axi_aresetn;
 
+    // Pulses for 1 clock cycle every 1 ms tick or latches high on emergency failure.
+    assign irq = clk_en_1ms | is_engine_broken_r;
+
     // ------- Modules. -------
     // -> Clock Prescaler (CP).
     clock_prescaler #(
@@ -173,13 +184,12 @@ module aircraft_engine_simulator_top #(
         .clk_en_1ms(clk_en_1ms)
     );
 
-    // -> Register Interface (RI).
+    // -> AXI4-Lite.
     axi4_lite #(
         // Parameter.
         .TOTAL_BIT_WIDTH(TOTAL_BIT_WIDTH)
     ) inst_axi4_lite (
         // Inputs.
-        // ~> System Signals.
         .s_axi_aclk(s_axi_aclk), .s_axi_aresetn(s_axi_aresetn),
 
         // ~> AXI4-Lite Slave Channels.
@@ -377,7 +387,7 @@ module aircraft_engine_simulator_top #(
                     mass_overflow_cooling_gain_r <= fault_compressor_stall ? 0 : MASS_OVERFLOW_COOLING_GAIN;
                     combustion_base_temperature_r <= COMBUSTION_BASE_TEMPERATURE;
 
-                    if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > max_exhaust_gas_temperature)) is_engine_broken_r <= 1;
+                    if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > MAX_EXHAUST_GAS_TEMPERATURE)) is_engine_broken_r <= 1;
                 end
 
                 STATE_EMERGENCY: begin
@@ -413,7 +423,7 @@ module aircraft_engine_simulator_top #(
 
             STATE_RUNNING: begin
                 // Passes normal operational fuel flow and actual gain coefficients.
-                if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > max_exhaust_gas_temperature)) next_state = STATE_EMERGENCY;
+                if ((current_speed_r > MAX_ROTATIONAL_SPEED) || (current_temperature_r > MAX_EXHAUST_GAS_TEMPERATURE)) next_state = STATE_EMERGENCY;
             end
 
             STATE_EMERGENCY: begin

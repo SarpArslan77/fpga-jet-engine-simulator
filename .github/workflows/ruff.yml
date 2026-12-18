@@ -1,4 +1,3 @@
-
 #* .github/workflows/ruff.yml
 
 name: Ruff
@@ -37,9 +36,10 @@ jobs:
             python:
               - "scripts/**.py"
               - "sim_model/**.py"
-              - ".ruff.toml"
+              - "tb/**.py"
               - "main.py"
-              - "pyproject.toml"
+              - "scripts/lint/.ruff.toml"
+              - "scripts/lint/pyproject.toml"
               - "requirements.txt"
 
       - name: Run Ruff
@@ -55,4 +55,4 @@ jobs:
           #? src: Tells Ruff Action which source path to check.
           src: .
           #? args: Specifies the command-line arguments passed to Ruff.
-          args: check --output-format=github
+          args: check --config scripts/lint/.ruff.toml --output-format=github

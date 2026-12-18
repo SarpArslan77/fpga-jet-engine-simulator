@@ -1,5 +1,5 @@
 
-#* sim_model/quantize_floats.py
+#* scripts/python//quantize_floats.py
 
 def quantize_float(
         val: float,

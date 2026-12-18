@@ -1,5 +1,5 @@
 
-#* scripts/synth.tcl
+#* scripts/tcl/synth.tcl
 
 #* ======= Vivado Automated Out-of-Context (OOC) Synthesis & Timing Run =======
 
@@ -9,19 +9,22 @@
 # -> Creating Variables 'set' and Reading Variables '$'
 # -> Square Brackets '[]' Mean 'Run This Sub-Command First'
 # -> Double Quotes ' " ' vs. Curly Braces '{}':
-#       - Double Quotes ' "..." ': Allow variables '$' and commands '[]' 
+#       - Double Quotes ' "..." ': Allow variables '$' and commands '[]'
 #           to be evaluated inside.
 #       - Curly Braces '{}': Completely raw literal text, blocks any evaluation.
 
+#? info script: Returns the path to the current script.
+#? file normalize: Converts a path into absolute path.
+#? file dirname: Strips the filename and returns only the directory.
 # Automatically determines the project root directory.
 set SCRIPTS_DIR [file dirname [file normalize [info script]]]
-set MAIN_DIR [file normalize "$SCRIPTS_DIR/.."]
-
+set MAIN_DIR [file normalize "$SCRIPTS_DIR/../.."]
 # Sets the target device (f.e. AMD/Xilinx Artix-7).
 set PART "xc7a35tcpg236-1"
-
 set TOP_MODULE "aircraft_engine_simulator_top"
-set OUTPUT_DIR "$MAIN_DIR/build_synth"
+set BUILD_DIR "$MAIN_DIR/build"
+set OUTPUT_DIR "$BUILD_DIR/synth"
+set ENGINE_DIR "$MAIN_DIR/rtl/engine"
 
 #? file mkdir: Creates a folder.
 # Creates a output directory.
@@ -29,7 +32,7 @@ file mkdir $OUTPUT_DIR
 
 #? read_verilog: Parses data into its in-memory database.
 # Adds all the RTL source files.
-read_verilog [glob "$MAIN_DIR/rtl/*.v"]
+read_verilog [glob "$ENGINE_DIR/*.v"]
 
 #? synth_design: Core synthesis engine.
 #? -top: Tells Vivado which module is the master root.
@@ -37,8 +40,10 @@ read_verilog [glob "$MAIN_DIR/rtl/*.v"]
 #? -mode out_of_context: Tells Vivado: "Do not attach physical package pins".
 #? -include_dirs: Passes additional search directories.
 # Synthesizes in Out-of-Context mode.
-synth_design -top $TOP_MODULE -part $PART -mode out_of_context -include_dirs "$MAIN_DIR/rtl"
+synth_design -top $TOP_MODULE -part $PART -mode out_of_context -include_dirs $ENGINE_DIR
 
+#? $argc: Tcl variable containing the count of command-line arguments passed into the script.
+#? lindex $argv 'N': Tcl list index command, retrieves the element at index 'N'.
 # Reads the target period from command-line arguments (defaults to 10.0).
 if { $argc > 0 } {
     set PERIOD [lindex $argv 0]

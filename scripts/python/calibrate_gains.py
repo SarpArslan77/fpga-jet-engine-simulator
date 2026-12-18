@@ -96,7 +96,7 @@
 # 6) Signal-to-Quantization-Noise Ratio (SQNR):
 #   SQNR = 10 * log10( sum( y_true[i]^2 ) / sum( e[i]^2 ) )  [dB]
 
-#* scripts/calibrate_gains.py
+#* scripts/python/calibrate_gains.py
 
 #* ======= Libraries =======
 # ------- Natives. -------
@@ -113,8 +113,8 @@ from numpy.typing import NDArray
 from pandas import DataFrame
 
 # ------- Custom. -------
-from scripts.calculate_metrics import CalculatedMetrics, MetricsCalculator
-from scripts.quantize import quantize_float
+from scripts.python.calculate_metrics import CalculatedMetrics, MetricsCalculator
+from scripts.python.quantize import quantize_float
 
 #* ======= Calibrated Gains Output Dataclass =======
 @dataclass(frozen = True, slots = True)

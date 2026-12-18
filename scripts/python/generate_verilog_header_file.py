@@ -1,12 +1,18 @@
 
+#* scripts/python/generate_verilog_header_file.py
+
 #* ======= Library =======
+# ------- Native. -------
+#? Mapping: Read-only dictionary type hint.
+from collections.abc import Mapping
+
 # ------- External. -------
 from pathlib import Path
 
 #* ======= Verilog Header File Generation =======
 def generate_verilog_header_file(
         file_name: str,
-        parameters: dict[str, int],
+        parameters: Mapping[str, int | str],
         verilog_header_file_dir_path: Path
 ) -> None:
     """
@@ -18,9 +24,9 @@ def generate_verilog_header_file(
     to prevent multiple-inclusion collisions during RTL compilation and Vivado synthesis.
 
     Args:
-        file_name (str): Target output filename including extension (e.g., 'top_module_params.vh').
-        parameters (dict[str, int]): Dictionary mapping Verilog macro names to their integer
-            values or quantized fixed-point representations.
+        file_name (str): Target output filename including extension (e.g., 'engine_top_module_params.vh').
+        parameters (Mapping[str, int | str]): Mapping Verilog macro names to their integer
+            values, quantized fixed-point representations or string names.
         verilog_header_file_dir_path (Path): Filesystem directory path where the header file
             will be written.
 
@@ -33,7 +39,7 @@ def generate_verilog_header_file(
     #? `ifndef ... `endif: If Not Defined:
     #   -> NO: Continues compiling.
     #   -> YES: Skips everything between this line and the matching '`endif'.
-    #? `define TOP_MODULE_PARAMS_VH (f.e.): Marks this as defined, works as a latch.
+    #? `define ENGINE_TOP_MODULE_PARAMS_VH (f.e.): Marks this as defined, works as a latch.
     lines: list[str] = [
         f"`ifndef {guard_file_name}",
         f"`define {guard_file_name}",
@@ -43,8 +49,11 @@ def generate_verilog_header_file(
     ]
 
     for parameter, value in parameters.items():
+        # Wraps str values in double quotes when writing.
+        formatted_value: str = f'"{value}"' if isinstance(value, str) else str(value)
+
         # Defines verilog macros.
-        lines.append(f"`define {parameter} {value}")
+        lines.append(f"`define {parameter} {formatted_value}")
 
     lines.extend(
         [

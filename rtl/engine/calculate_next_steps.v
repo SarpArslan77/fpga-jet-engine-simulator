@@ -1,5 +1,5 @@
 
-//* rtl/calculate_next_steps.v
+//* rtl/engine/calculate_next_steps.v
 
 `timescale 1ns / 1ps
 

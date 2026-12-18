@@ -1,0 +1,6 @@
+
+`verilator_config
+
+lint_off -file "*/picorv32*"
+lint_off -rule PINCONNECTEMPTY -file "*/soc_top.v" -lines 169-174
+lint_off -rule PINCONNECTEMPTY -file "*/soc_top.v" -lines 251-257
