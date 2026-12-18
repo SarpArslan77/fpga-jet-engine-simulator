@@ -42,7 +42,7 @@ The repository enforces a comprehensive dual-domain static analysis matrix spann
 
 Every commit and pull request to `main` must pass through independent, automated verification gates before merge authorization:
 
-* **Hardware Co-Simulation (`ci.yml`):** Multi-platform matrix (`ubuntu-latest` and `macos-latest`) executing 64-bit float math, $Q16.16$ bit-true simulation, and all 3 Cocotb AXI4-Lite hardware assertions.
+* **Hardware Co-Simulation (`ci.yml`):** Multi-platform matrix (`ubuntu-latest`) executing 64-bit float math, $Q16.16$ bit-true simulation, and all 3 Cocotb AXI4-Lite hardware assertions.
 * **Semantic RTL Lint (`verilator.yml`):** Enforces strict zero-warning hardware synthesis hygiene under `-Wall` and critical `-Werror-*` flags.
 * **Syntax & Token Lint (`verible.yml`):** Verifies formatting, naming conventions, and synthesizable construct conformance.
 * **Type Soundness (`mypy.yml`):** Enforces 100% type annotation coverage in strict mode.

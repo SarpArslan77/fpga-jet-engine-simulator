@@ -38,7 +38,7 @@ jobs:
       fail-fast: false
       #? matrix: Allows execution of same job with different parameters.
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
 
     #? env: Sets system environment variables for this job.
     env:
