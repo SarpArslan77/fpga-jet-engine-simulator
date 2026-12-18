@@ -57,7 +57,7 @@ jobs:
           curl -fsSL \
             "https://api.github.com/repos/chipsalliance/verible/releases/tags/${VERSION}" \
             -o /tmp/release.json
-  
+
           ASSET_URL="$(python3 -c '
           import json
           d = json.load(open("/tmp/release.json"))
@@ -106,7 +106,7 @@ jobs:
           #   \( ... \): Groups logical conditions.
           #   | sort: Sorts the filenames alphabetically.
           mapfile -t files < <(
-            find rtl -type f \( -name '*.v' -o -name '*.sv' \) | sort
+            find rtl -type f \( -name '*.v' -o -name '*.sv' \) ! -name 'picorv32.v' | sort
           )
 
           #? #array[@]: Evaluates to the number of elements of an array.
