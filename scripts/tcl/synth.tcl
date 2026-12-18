@@ -13,7 +13,7 @@
 #           to be evaluated inside.
 #       - Curly Braces '{}': Completely raw literal text, blocks any evaluation.
 
-#? info script: Tcl command that returns the path to the current script.
+#? info script: Returns the path to the current script.
 #? file normalize: Converts a path into absolute path.
 #? file dirname: Strips the filename and returns only the directory.
 # Automatically determines the project root directory.
