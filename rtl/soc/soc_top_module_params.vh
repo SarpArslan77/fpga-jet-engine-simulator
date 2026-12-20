@@ -20,6 +20,6 @@
 `define SYSTEM_CLK_FREQ 100000000
 `define TARGET_CLK_FREQ 1000
 `define MEM_SIZE_BYTES 16384
-`define MEM_INIT_HEX_FILE ""
+`define MEM_INIT_HEX_FILE "/home/sarp-arslan/Desktop/fpga-jet-engine-simulator/build/firmware/boot_ram.mem"
 
 `endif // SOC_TOP_MODULE_PARAMS_VH
