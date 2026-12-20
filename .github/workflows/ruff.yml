@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        #? checkout: Checks out the repository's files into GitHub Action runner's working directory. 
+        #? checkout: Checks out the repository's files into GitHub Action runner's working directory.
         uses: actions/checkout@v4
 
       # Detects changes in Python code or tool configs.
