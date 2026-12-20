@@ -14,7 +14,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles
 
 # ------- Custom. -------
-from tb.load_config import load_cfg
+from scripts.utils.load_json import load_json
 
 #* ======= Config System-on-Chip Tester Dataclass =======
 @dataclass(frozen = True, slots = True)
@@ -79,7 +79,7 @@ class SocTester:
 @cocotb.test()
 async def test_engine_smoke(dut: Any) -> None:
     # Loads the config file.
-    cfg: dict[str, Any] = load_cfg(cfg_json_file_name = "cfg")
+    cfg: dict[str, Any] = load_json(cfg_json_file_name = "cfg")
 
     # Extracts the current file parameters from the JSON file.
     active_file_name: str =  Path(__file__).stem

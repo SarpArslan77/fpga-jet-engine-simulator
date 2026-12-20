@@ -1,5 +1,5 @@
 
-#* tb/load_config.py
+#* scripts/utils/load_json.py
 
 #* ======= Libraries =======
 # ------- Natives. -------
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 #* ======= JSON Loader =======
-def load_cfg(cfg_json_file_name: str) -> dict[str, Any]:
+def load_json(cfg_json_file_name: str) -> dict[str, Any]:
     #? When Cocotb executes the tests through the runner, it switches the
     #   current working directory to the simulators output folder 'sim_build'.
     #   --> Absolute path has to be passed and not just json file name.
