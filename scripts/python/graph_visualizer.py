@@ -34,7 +34,7 @@ LegendLocType = Literal[
 
 #* ======= Graph Visualizer's Config Dataclass =======
 @dataclass(frozen = True)
-class ConfigGraphVisualizer:
+class CfgGraphVisualizer:
     """
     Configuration dataclass defining styling and threshold parameters for telemetry plots.
 
@@ -163,7 +163,7 @@ class GraphVisualizer:
     """
     def __init__(
             self,
-            config_graph_visualizer: ConfigGraphVisualizer
+            cfg_graph_visualizer: CfgGraphVisualizer
     ) -> None:
         """
         Initializes the GraphVisualizer with rendering and styling parameters.
@@ -175,7 +175,7 @@ class GraphVisualizer:
         Returns:
             None
         """
-        self._cfg: ConfigGraphVisualizer = config_graph_visualizer
+        self._cfg: CfgGraphVisualizer = cfg_graph_visualizer
 
         # Stores active checkbox references to prevent garbage collection.
         self._checkboxes: list[CheckButtons] = []

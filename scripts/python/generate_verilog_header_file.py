@@ -12,7 +12,7 @@ from pathlib import Path
 #* ======= Verilog Header File Generation =======
 def generate_verilog_header_file(
         file_name: str,
-        parameters: Mapping[str, int | str],
+        params: Mapping[str, int | str],
         verilog_header_file_dir_path: Path
 ) -> None:
     """
@@ -25,7 +25,7 @@ def generate_verilog_header_file(
 
     Args:
         file_name (str): Target output filename including extension (e.g., 'engine_top_module_params.vh').
-        parameters (Mapping[str, int | str]): Mapping Verilog macro names to their integer
+        params (Mapping[str, int | str]): Mapping Verilog macro names to their integer
             values, quantized fixed-point representations or string names.
         verilog_header_file_dir_path (Path): Filesystem directory path where the header file
             will be written.
@@ -48,7 +48,7 @@ def generate_verilog_header_file(
         ""
     ]
 
-    for parameter, value in parameters.items():
+    for parameter, value in params.items():
         # Wraps str values in double quotes when writing.
         formatted_value: str = f'"{value}"' if isinstance(value, str) else str(value)
 

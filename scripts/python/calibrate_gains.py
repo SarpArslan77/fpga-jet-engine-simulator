@@ -158,7 +158,7 @@ class CalibratedGains:
 
 #* ======= Config Gains Calibrator Dataclass =======
 @dataclass(frozen = True, slots = True)
-class ConfigGainsCalibrator:
+class CfgGainsCalibrator:
     """
     Configuration parameters governing empirical SR-30 system identification.
 
@@ -188,7 +188,7 @@ class GainsCalibrator:
     """
     def __init__(
             self,
-            config_gains_calibrator: ConfigGainsCalibrator
+            cfg_gains_calibrator: CfgGainsCalibrator
     ) -> None:
         """
         Initializes the GainsCalibrator instance with system identification configurations.
@@ -200,7 +200,7 @@ class GainsCalibrator:
         Returns:
             None
         """
-        self._cfg: ConfigGainsCalibrator = config_gains_calibrator
+        self._cfg: CfgGainsCalibrator = cfg_gains_calibrator
 
     def _load_and_scale_benchmark(self) -> tuple[
             NDArray[float64],
@@ -282,7 +282,9 @@ class GainsCalibrator:
 
         # Checks for physical sanity (K_N > 0).
         if (speed_gain_coeff <= 0.0):
-            raise ValueError(f"Speed gain K_N must be positive, got {speed_gain_coeff}")
+            raise ValueError(
+                f"Speed gain K_N must be positive, got {speed_gain_coeff}"
+            )
 
         # -> Quality Evaluation.
         # Computes the predicted array.
@@ -342,7 +344,9 @@ class GainsCalibrator:
 
         # Checks for physical sanity (K_P > 0).
         if (pressure_gain <= 0.0):
-            raise ValueError(f"Compressor pressure gain K_P must be positive, got {pressure_gain}")
+            raise ValueError(
+                f"Compressor pressure gain K_P must be positive, got {pressure_gain}"
+            )
 
         # -> Quality Evaluation.
         # Computes predicted array.
@@ -421,9 +425,13 @@ class GainsCalibrator:
 
         # Checks for physical sanity (K_heat > 0 and K_cool > 0).
         if (heat_gain <= 0.0):
-            raise ValueError(f"Combustion heat gain K_heat must be positive, got {heat_gain}")
+            raise ValueError(
+                f"Combustion heat gain K_heat must be positive, got {heat_gain}"
+            )
         if (cooling_gain <= 0.0):
-            raise ValueError(f"Mass overflow cooling gain K_cool must be positive, got {cooling_gain}")
+            raise ValueError(
+                f"Mass overflow cooling gain K_cool must be positive, got {cooling_gain}"
+            )
 
         # Calculates intercept (T_combustion_base).
         combustion_base_temperature = float(dependent_mean - (heat_gain * regressor_mean))
