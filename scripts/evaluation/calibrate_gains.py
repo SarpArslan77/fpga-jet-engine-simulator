@@ -113,8 +113,8 @@ from numpy.typing import NDArray
 from pandas import DataFrame
 
 # ------- Custom. -------
-from scripts.python.calculate_metrics import CalculatedMetrics, MetricsCalculator
-from scripts.python.quantize import quantize_float
+from scripts.evaluation.calculate_metrics import CalculatedMetrics, MetricsCalculator
+from scripts.utils.quantize import quantize_float
 
 #* ======= Calibrated Gains Output Dataclass =======
 @dataclass(frozen = True, slots = True)

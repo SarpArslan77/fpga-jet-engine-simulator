@@ -66,7 +66,7 @@ from pandas import DataFrame
 
 # ------- Customs. -------
 from sim_model.engine_datapath_fixed_point import EngineDatapathFixedPoint
-from scripts.python.quantize import quantize_float
+from scripts.utils.quantize import quantize_float
 
 #* ======= Aircraft Engine Simulator's (Fixed Point Type) Config Dataclass =======
 @dataclass(frozen = True)

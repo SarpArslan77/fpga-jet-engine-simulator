@@ -24,13 +24,13 @@ from numpy.typing import NDArray
 from pandas import DataFrame
 
 # ------- Customs. -------
-from scripts.python.calculate_metrics import CalculatedMetrics, MetricsCalculator
-from scripts.python.calibrate_gains import CalibratedGains, CfgGainsCalibrator, GainsCalibrator
-from scripts.python.cfg_loader import CfgLoader, SystemCfg
-from scripts.python.build_firmware import CfgFirmwareBuilder, FirmwareBuilder
-from scripts.python.generate_verilog_header_file import generate_verilog_header_file
-from scripts.python.locate_executables import CfgExecutableLocater, ExecutableLocater
-from scripts.python.run_synthesis import CfgSynthesisRunner, SynthesisRunner
+from scripts.evaluation.calculate_metrics import CalculatedMetrics, MetricsCalculator
+from scripts.evaluation.calibrate_gains import CalibratedGains, CfgGainsCalibrator, GainsCalibrator
+from scripts.utils.cfg_loader import CfgLoader, SystemCfg
+from scripts.toolchains.build_firmware import CfgFirmwareBuilder, FirmwareBuilder
+from scripts.utils.generate_verilog_header_file import generate_verilog_header_file
+from scripts.toolchains.locate_executables import CfgExecutableLocater, ExecutableLocater
+from scripts.toolchains.run_synthesis import CfgSynthesisRunner, SynthesisRunner
 from sim_model.aircraft_engine_simulator_fixed_point import (
     AircraftEngineSimulatorFixedPoint,
     CfgAircraftEngineSimulatorFixedPoint,
@@ -40,7 +40,7 @@ from sim_model.aircraft_engine_simulator_floating import (
     CfgAircraftEngineSimulatorFloating,
 )
 from sim_model.engine_datapath_fixed_point import CfgEngineDatapathFixedPoint, EngineDatapathFixedPoint
-from scripts.python.graph_visualizer import CfgGraphVisualizer, GraphVisualizer
+from scripts.evaluation.graph_visualizer import CfgGraphVisualizer, GraphVisualizer
 from sim_model.verify_physical_realism import CfgPhysicalRealismVerifier, PhysicalRealismVerifier
 
 #* ======= Main Pipeline =======

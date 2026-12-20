@@ -10,7 +10,7 @@ import subprocess
 from subprocess import CompletedProcess
 
 # ------- Custom. -------
-from scripts.python.locate_executables import ExecutableLocater
+from scripts.toolchains.locate_executables import ExecutableLocater
 
 #* ======= Config Firmware Builder Dataclass =======
 @dataclass(frozen = True, slots = True)

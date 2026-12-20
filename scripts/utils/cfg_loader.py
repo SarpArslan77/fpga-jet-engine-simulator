@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 # ------- Custom. -------
-from scripts.python.quantize import quantize_float
+from scripts.utils.quantize import quantize_float
 
 #* ======= Data Class Initializations =======
 @dataclass(frozen = True, slots = True)
