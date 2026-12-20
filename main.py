@@ -25,47 +25,54 @@ from pandas import DataFrame
 
 # ------- Customs. -------
 from scripts.python.calculate_metrics import CalculatedMetrics, MetricsCalculator
-from scripts.python.config_loader import ConfigLoader, SystemConfig
-from scripts.python.calibrate_gains import CalibratedGains, ConfigGainsCalibrator, GainsCalibrator
+from scripts.python.calibrate_gains import CalibratedGains, CfgGainsCalibrator, GainsCalibrator
+from scripts.python.cfg_loader import CfgLoader, SystemCfg
+from scripts.python.build_firmware import CfgFirmwareBuilder, FirmwareBuilder
 from scripts.python.generate_verilog_header_file import generate_verilog_header_file
-from scripts.python.locate_executables import ConfigExecutableLocater, ExecutableLocater
-from scripts.python.run_synthesis import ConfigSynthesisRunner, SynthesisRunner
+from scripts.python.locate_executables import CfgExecutableLocater, ExecutableLocater
+from scripts.python.run_synthesis import CfgSynthesisRunner, SynthesisRunner
 from sim_model.aircraft_engine_simulator_fixed_point import (
     AircraftEngineSimulatorFixedPoint,
-    ConfigAircraftEngineSimulatorFixedPoint,
+    CfgAircraftEngineSimulatorFixedPoint,
 )
 from sim_model.aircraft_engine_simulator_floating import (
     AircraftEngineSimulatorFloating,
-    ConfigAircraftEngineSimulatorFloating,
+    CfgAircraftEngineSimulatorFloating,
 )
-from sim_model.engine_datapath_fixed_point import ConfigEngineDatapathFixedPoint, EngineDatapathFixedPoint
-from scripts.python.graph_visualizer import ConfigGraphVisualizer, GraphVisualizer
-from sim_model.verify_physical_realism import ConfigPhysicalRealismVerifier, PhysicalRealismVerifier
+from sim_model.engine_datapath_fixed_point import CfgEngineDatapathFixedPoint, EngineDatapathFixedPoint
+from scripts.python.graph_visualizer import CfgGraphVisualizer, GraphVisualizer
+from sim_model.verify_physical_realism import CfgPhysicalRealismVerifier, PhysicalRealismVerifier
 
 #* ======= Main Pipeline =======
 if __name__ == "__main__":
     #* -------------------------------------------------------------------------
     #* [STAGE 1] System Paths & Root Configuration (CSST)
     #* -------------------------------------------------------------------------
-    #TODO Add a tree structure here.
     MAIN_DIR_PATH: Path = Path(__file__).resolve().parent
     CONFIG_FILE_PATH: Path = MAIN_DIR_PATH / "config.toml"
     README_FILE_PATH: Path = MAIN_DIR_PATH / "README.md"
 
     BUILD_DIR_PATH: Path = MAIN_DIR_PATH / "build"
+    BUILD_FIRMWARE_DIR_PATH: Path = BUILD_DIR_PATH / "firmware"
+    MEM_INIT_HEX_FILE_PATH: Path = BUILD_FIRMWARE_DIR_PATH / "boot_ram.mem"
     SIM_DIR_PATH: Path = BUILD_DIR_PATH / "sim"
+    SIM_ENGINE_DIR_PATH: Path = SIM_DIR_PATH / "engine"
+    SIM_SOC_DIR_PATH: Path = SIM_DIR_PATH / "soc"
     SYNTH_DIR_PATH: Path = BUILD_DIR_PATH / "synth"
 
     DATA_DIR_PATH: Path = MAIN_DIR_PATH / "data"
     SOFTWARE_RESULTS_FILE_PATH: Path = DATA_DIR_PATH / "software_results.csv"
     SR30_BENCHMARK_FILE_PATH: Path = DATA_DIR_PATH / "sr30_benchmark.csv"
 
+    FIRMWARE_DIR_PATH: Path = MAIN_DIR_PATH / "firmware"
+    ASM_DIR_PATH: Path = FIRMWARE_DIR_PATH / "asm"
+    ASSEMBLY_FILE_PATH: Path = ASM_DIR_PATH / "smoke_test.s"
+
     RTL_DIR_PATH: Path = MAIN_DIR_PATH / "rtl"
     ENGINE_DIR_PATH: Path = RTL_DIR_PATH / "engine"
     PICORV32_DIR_PATH: Path = RTL_DIR_PATH / "picorv32"
     PICORV32_FILE_PATH: Path = PICORV32_DIR_PATH / "picorv32.v"
     SOC_DIR_PATH: Path = RTL_DIR_PATH / "soc"
-    SOC_TOP_MODULE_FILE_PATH: Path = SOC_DIR_PATH / "soc_top.v"
 
     SCRIPTS_DIR_PATH: Path = MAIN_DIR_PATH / "scripts"
     LINT_DIR_PATH: Path = SCRIPTS_DIR_PATH / "lint"
@@ -74,10 +81,11 @@ if __name__ == "__main__":
     TCL_SCRIPT_PATH: Path = TCL_DIR_PATH / "synth.tcl"
 
     TB_DIR_PATH: Path = MAIN_DIR_PATH / "tb"
+    CFG_JSON_PATH: Path = TB_DIR_PATH / "cfg.json"
 
     # -> Hardware Source Definitions.
-    ENGINE_TOP_MODULE: str = "aircraft_engine_simulator_top"
-    ENGINE_TOP_MODULE_FILE_PATH: Path = ENGINE_DIR_PATH / f"{ENGINE_TOP_MODULE}.v"
+    ENGINE_TOP_MODULE_FILE_NAME: str = "aircraft_engine_simulator_top"
+    ENGINE_TOP_MODULE_FILE_PATH: Path = ENGINE_DIR_PATH / f"{ENGINE_TOP_MODULE_FILE_NAME}.v"
     ENGINE_SRC_FILE_PATHS: list[Path] = [
         ENGINE_DIR_PATH / "clock_prescaler.v",
         ENGINE_DIR_PATH / "calculate_target_values.v",
@@ -87,9 +95,19 @@ if __name__ == "__main__":
         ENGINE_TOP_MODULE_FILE_PATH,
     ]
 
+    SOC_TOP_MODULE_FILE_NAME: str = "soc_top"
+    SOC_TOP_MODULE_FILE_PATH: Path = SOC_DIR_PATH / f"{SOC_TOP_MODULE_FILE_NAME}.v"
+    SOC_SRC_FILE_PATHS: list[Path] = [
+        *ENGINE_SRC_FILE_PATHS,
+        PICORV32_FILE_PATH,
+        SOC_DIR_PATH / "axi4_lite_interconnect.v",
+        SOC_DIR_PATH / "mem.v",
+        SOC_TOP_MODULE_FILE_PATH
+    ]
+
     # -> Central Single Source of Truth (CSST).
-    config_loader = ConfigLoader()
-    cfg: SystemConfig = config_loader.load_config(config_file_path=CONFIG_FILE_PATH)
+    cfg_loader = CfgLoader()
+    cfg: SystemCfg = cfg_loader.load_cfg(cfg_file_path = CONFIG_FILE_PATH)
 
     # -> Derived Physics Parameters.
     slowest_time_const: float = max(
@@ -159,12 +177,13 @@ if __name__ == "__main__":
     #* -------------------------------------------------------------------------
     #* [STAGE 3] Toolchain Locating & Environment Provisioning
     #* -------------------------------------------------------------------------
-    config_executable_locater = ConfigExecutableLocater(
+    cfg_executable_locater = CfgExecutableLocater(
         hardcoded_iverilog_path = Path("C:/iverilog/bin"),
         hardcoded_verilator_path = Path("D:/Programs/oss-cad-suite"),
         hardcoded_vivado_path = Path("D:/Programs/2025.2/Vivado/bin/vivado.bat"),
+        hardcoded_riscv_toolchain_path = Path("/opt/riscv/xpack-riscv-none-elf-gcc-15.2.0-1")
     )
-    executable_locater = ExecutableLocater(config_executable_locater=config_executable_locater)
+    executable_locater = ExecutableLocater(cfg_executable_locater = cfg_executable_locater)
 
     # Locates Icarus Verilog and adds to system PATH if found locally.
     iverilog_executable_path: Path | None = None
@@ -183,7 +202,7 @@ if __name__ == "__main__":
     #* -------------------------------------------------------------------------
     #* [STAGE 4] Hardware Code Generation & Inter-Module Export
     #* -------------------------------------------------------------------------
-    # Exports Testbench Configuration (tb/config.json).
+    # Exports testbench configurations.
     tb_config: dict[str, dict[str, Any]] = {
         "test_engine": {
             "addr_control": cfg.register.addr_control,
@@ -201,19 +220,35 @@ if __name__ == "__main__":
             "smoke_test_duration": cfg.testbench.smoke_test_duration,
             "compressor_stall_test_duration": cfg.testbench.compressor_stall_test_duration,
             "max_thermal_threshold_cross_duration": cfg.testbench.max_thermal_threshold_cross_duration,
-            "axi_decoupled_delay_cycles": cfg.testbench.axi_decoupled_delay_cycles
+            "axi_decoupled_delay_cycles": cfg.testbench.axi_decoupled_delay_cycles        },
+        "test_soc": {
+            "smoke_test_fuel_flow": cfg.testbench.smoke_test_fuel_flow
         }
     }
 
-    target_config_path: Path = TB_DIR_PATH / "config.json"
     try:
-        target_config_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(file=target_config_path, mode="w", encoding="utf-8") as f:
-            json.dump(tb_config, f, indent=4)
+        CFG_JSON_PATH.parent.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+        with open(
+            file = CFG_JSON_PATH,
+            mode = "w",
+            encoding = "utf-8"
+        ) as f:
+            json.dump(
+                tb_config,
+                f,
+                indent = 4
+            )
     except TypeError as err:
-        raise TypeError(f"Failed to serialize testbench configurations into JSON format: {err}") from err
+        raise TypeError(
+            f"Failed to serialize testbench configurations into JSON format: {err}"
+        ) from err
     except OSError as err:
-        raise RuntimeError(f"Failed to write testbench configuration to '{target_config_path}': {err}") from err
+        raise RuntimeError(
+            f"Failed to write testbench configuration to '{CFG_JSON_PATH}': {err}"
+        ) from err
 
     # Synthesizable Parameter Dictionaries.
     ENGINE_MATH_PARAMETERS: dict[str, int] = {
@@ -233,12 +268,6 @@ if __name__ == "__main__":
         "MAX_EXHAUST_GAS_TEMPERATURE": cfg.limit.max_exhaust_gas_temperature_quantized,
     }
 
-    COCOTB_PARAMETERS: dict[str, int] = {
-        **ENGINE_MATH_PARAMETERS,
-        "SYSTEM_CLK_FREQ": 25,
-        "TARGET_CLK_FREQ": 1,
-    }
-
     ENGINE_TOP_MODULE_PARAMETERS: dict[str, int] = {
         **ENGINE_MATH_PARAMETERS,
         "SYSTEM_CLK_FREQ": 100_000_000,
@@ -248,19 +277,30 @@ if __name__ == "__main__":
     SOC_TOP_MODULE_PARAMETERS: dict[str, int | str] = {
         **ENGINE_TOP_MODULE_PARAMETERS,
         "MEM_SIZE_BYTES": cfg.memory.mem_size_bytes,
-        "MEM_INIT_HEX_FILE": cfg.memory.mem_init_hex_file
+        "MEM_INIT_HEX_FILE": str(MEM_INIT_HEX_FILE_PATH)
+    }
+
+    ENGINE_COCOTB_PARAMETERS: dict[str, int] = {
+        **ENGINE_MATH_PARAMETERS,
+        "SYSTEM_CLK_FREQ": 25,
+        "TARGET_CLK_FREQ": 1,
+    }
+
+    SOC_COCOTB_PARAMETERS: dict[str, int] = {
+        **ENGINE_COCOTB_PARAMETERS,
+        "MEM_SIZE_BYTES": cfg.memory.mem_size_bytes
     }
 
     # Generates Verilog Parameter Include Headers.
     generate_verilog_header_file(
         file_name = "engine_top_module_params.vh",
-        parameters = ENGINE_TOP_MODULE_PARAMETERS,
+        params = ENGINE_TOP_MODULE_PARAMETERS,
         verilog_header_file_dir_path = ENGINE_DIR_PATH,
     )
 
     generate_verilog_header_file(
         file_name = "soc_top_module_params.vh",
-        parameters = SOC_TOP_MODULE_PARAMETERS,
+        params = SOC_TOP_MODULE_PARAMETERS,
         verilog_header_file_dir_path = SOC_DIR_PATH
     )
 
@@ -283,7 +323,11 @@ if __name__ == "__main__":
                 "scripts/lint/.ruff.toml",
                 "."
             ]
-            ruff_result: CompletedProcess[str] = subprocess.run(ruff_cmd, cwd=MAIN_DIR_PATH, text=True)
+            ruff_result: CompletedProcess[str] = subprocess.run(
+                args = ruff_cmd,
+                cwd = MAIN_DIR_PATH,
+                text = True
+            )
             ruff_status = "SUCCESS" if ruff_result.returncode == 0 else "FAILED"
             print(f"-> [{ruff_status}] Ruff")
         else:
@@ -397,7 +441,11 @@ if __name__ == "__main__":
                 "--no-incremental",
                 "."
             ]
-            mypy_result: CompletedProcess[str] = subprocess.run(mypy_cmd, cwd=MAIN_DIR_PATH, text=True)
+            mypy_result: CompletedProcess[str] = subprocess.run(
+                args = mypy_cmd,
+                cwd = MAIN_DIR_PATH,
+                text = True
+            )
             mypy_status = "SUCCESS" if mypy_result.returncode == 0 else "FAILED"
             print(f"-> [{mypy_status}] Mypy")
         else:
@@ -410,6 +458,7 @@ if __name__ == "__main__":
            (verilator_status != "FAILED") and \
            (mypy_status != "FAILED"):
             print("--> Linting passed! <--")
+            sys.exit(0)
         else:
             print("--> Linting failed! <--")
             sys.exit(1)
@@ -418,7 +467,7 @@ if __name__ == "__main__":
     #* [STAGE 6] Subsystem Instantiations
     #* -------------------------------------------------------------------------
     # -> Floating-Point Continuous Model.
-    config_aircraft_engine_simulator_floating = ConfigAircraftEngineSimulatorFloating(
+    cfg_aircraft_engine_simulator_floating = CfgAircraftEngineSimulatorFloating(
         simulation_step = cfg.simulation.simulation_step,
         total_simulation_time = cfg.simulation.total_simulation_time,
         ambient_pressure = cfg.ambient.ambient_pressure,
@@ -435,11 +484,11 @@ if __name__ == "__main__":
         max_exhaust_gas_temperature = cfg.limit.max_exhaust_gas_temperature,
     )
     aircraft_engine_simulator_floating = AircraftEngineSimulatorFloating(
-        config_aircraft_engine_simulator_floating = config_aircraft_engine_simulator_floating
+        cfg_aircraft_engine_simulator_floating = cfg_aircraft_engine_simulator_floating
     )
 
     # -> Engine Datapath Fixed Point.
-    config_engine_datapath_fixed_point = ConfigEngineDatapathFixedPoint(
+    cfg_engine_datapath_fixed_point = CfgEngineDatapathFixedPoint(
         fractional_bit_width = cfg.representation.fractional_bit_width,
         ambient_pressure_quantized = cfg.ambient.ambient_pressure_quantized,
         ambient_temperature_quantized = cfg.ambient.ambient_temperature_quantized,
@@ -449,11 +498,11 @@ if __name__ == "__main__":
         combustion_base_temperature_quantized = cfg.gain.combustion_base_temperature_quantized
     )
     engine_datapath_fixed_point = EngineDatapathFixedPoint(
-        config_engine_datapath_fixed_point = config_engine_datapath_fixed_point
+        cfg_engine_datapath_fixed_point = cfg_engine_datapath_fixed_point
     )
 
     # -> Bit-True Q16.16 Fixed-Point Model.
-    config_aircraft_engine_simulator_fixed_point = ConfigAircraftEngineSimulatorFixedPoint(
+    cfg_aircraft_engine_simulator_fixed_point = CfgAircraftEngineSimulatorFixedPoint(
         int_bit_width = cfg.representation.int_bit_width,
         fractional_bit_width = cfg.representation.fractional_bit_width,
         simulation_step = cfg.simulation.simulation_step,
@@ -470,12 +519,12 @@ if __name__ == "__main__":
         software_results_file_path = SOFTWARE_RESULTS_FILE_PATH
     )
     aircraft_engine_simulator_fixed_point = AircraftEngineSimulatorFixedPoint(
-        config_aircraft_engine_simulator_fixed_point = config_aircraft_engine_simulator_fixed_point,
+        cfg_aircraft_engine_simulator_fixed_point = cfg_aircraft_engine_simulator_fixed_point,
         engine_datapath_fixed_point = engine_datapath_fixed_point
     )
 
     # -> Telemetry Graph Visualizer.
-    config_graph_visualizer = ConfigGraphVisualizer(
+    cfg_graph_visualizer = CfgGraphVisualizer(
         fuel_flow_floating_linestyle = "--",
         fuel_flow_floating_color = "gray",
         fuel_flow_floating_linewidth = 1.5,
@@ -514,20 +563,20 @@ if __name__ == "__main__":
         engine_failure_text_fontsize = 9,
         engine_failure_text_fontweight = "bold",
     )
-    graph_visualizer = GraphVisualizer(config_graph_visualizer = config_graph_visualizer)
+    graph_visualizer = GraphVisualizer(cfg_graph_visualizer = cfg_graph_visualizer)
 
     # -> Vivado Synthesis Automation Runner.
-    config_synthesis_runner = ConfigSynthesisRunner(
+    cfg_synthesis_runner = CfgSynthesisRunner(
         main_dir_path = MAIN_DIR_PATH,
         synth_dir_path = SYNTH_DIR_PATH,
         scripts_dir_path = SCRIPTS_DIR_PATH,
         tcl_script_path = TCL_SCRIPT_PATH,
         readme_file_path = README_FILE_PATH,
     )
-    synthesis_runner = SynthesisRunner(config_synthesis_runner = config_synthesis_runner)
+    synthesis_runner = SynthesisRunner(cfg_synthesis_runner = cfg_synthesis_runner)
 
     # -> Physical Realism Verifier (Empirical SR-30 Benchmark).
-    config_physical_realism_verifier = ConfigPhysicalRealismVerifier(
+    cfg_physical_realism_verifier = CfgPhysicalRealismVerifier(
         sr30_benchmark_file_path = SR30_BENCHMARK_FILE_PATH,
         simulation_step = cfg.simulation.simulation_step,
         plateau_duration=plateau_duration,
@@ -539,18 +588,31 @@ if __name__ == "__main__":
         sr30_benchmarck_file_path = DATA_DIR_PATH / "physical_realism_test_data.csv",
     )
     physical_realism_verifier = PhysicalRealismVerifier(
-        config_physical_realism_verifier = config_physical_realism_verifier,
+        cfg_physical_realism_verifier = cfg_physical_realism_verifier,
         engine_datapath_fixed_point = engine_datapath_fixed_point,
     )
 
     # -> Gains Calibrator.
-    config_gains_calibrator = ConfigGainsCalibrator(
+    cfg_gains_calibrator = CfgGainsCalibrator(
         sr30_benchmark_file_path = SR30_BENCHMARK_FILE_PATH,
         fractional_bit_width = cfg.representation.fractional_bit_width,
         int_bit_width = cfg.representation.int_bit_width,
         cooling_ratio = cfg.calibration.cooling_ratio
     )
-    gains_calibrator = GainsCalibrator(config_gains_calibrator = config_gains_calibrator)
+    gains_calibrator = GainsCalibrator(cfg_gains_calibrator = cfg_gains_calibrator)
+
+    # -> Firmware Builder.
+    cfg_firmware_builder = CfgFirmwareBuilder(
+        assembly_file_path = ASSEMBLY_FILE_PATH,
+        build_firmware_dir_Path = BUILD_FIRMWARE_DIR_PATH,
+        instruction_memory_base_addr_str = "0x00000000", #TODO Where to set this up as param
+        mem_file_name = cfg.memory.mem_init_hex_file_name,
+        mem_size_bytes = cfg.memory.mem_size_bytes
+    )
+    firmware_builder = FirmwareBuilder(
+        cfg_firmware_builder = cfg_firmware_builder,
+        executable_locater = executable_locater
+    )
 
     #* -------------------------------------------------------------------------
     #* [STAGE 7] System Identification & Calibration
@@ -727,22 +789,40 @@ if __name__ == "__main__":
         )
 
     #* -------------------------------------------------------------------------
-    #* [STAGE 10] Hardware Co-Simulation (Cocotb & Icarus Verilog)
+    #* [STAGE 10] Hardware Co-Simulation (Firmware, Cocotb & Icarus Verilog)
     #* -------------------------------------------------------------------------
     runner: Runner = get_runner("icarus")
 
+    # Runs the Cocotb simulation for the engine.
     runner.build(
         sources = ENGINE_SRC_FILE_PATHS,
-        hdl_toplevel = ENGINE_TOP_MODULE,
+        hdl_toplevel = ENGINE_TOP_MODULE_FILE_NAME,
         includes = [ENGINE_DIR_PATH],
-        parameters = COCOTB_PARAMETERS,
+        parameters = ENGINE_COCOTB_PARAMETERS,
         always = True,
-        build_dir = SIM_DIR_PATH
+        build_dir = SIM_ENGINE_DIR_PATH
+    )
+    runner.test(
+        hdl_toplevel = ENGINE_TOP_MODULE_FILE_NAME,
+        test_module = "test_engine",
+        test_dir = TB_DIR_PATH,
+        testcase = args.test
     )
 
+    # Runs the Cocotb simulation for the system-on-chip.
+    mem_file_path: Path = firmware_builder.build_firmware()
+
+    runner.build(
+        sources = SOC_SRC_FILE_PATHS,
+        hdl_toplevel = SOC_TOP_MODULE_FILE_NAME,
+        includes = [ENGINE_DIR_PATH, SOC_DIR_PATH],
+        parameters = SOC_COCOTB_PARAMETERS,
+        always = True,
+        build_dir = SIM_SOC_DIR_PATH
+    )
     runner.test(
-        hdl_toplevel = ENGINE_TOP_MODULE,
-        test_module = "test_engine",
+        hdl_toplevel = SOC_TOP_MODULE_FILE_NAME,
+        test_module = "test_soc",
         test_dir = TB_DIR_PATH,
         testcase = args.test
     )
