@@ -16,10 +16,9 @@ from re import Match
 from subprocess import CompletedProcess
 from typing import Any
 
-
 #* ======= Config Vivado Runner Dataclass =======
 @dataclass(frozen = True)
-class ConfigSynthesisRunner:
+class CfgSynthesisRunner:
     # ------- Paths. -------
     main_dir_path: Path
     synth_dir_path: Path
@@ -33,7 +32,7 @@ class ConfigSynthesisRunner:
 class SynthesisRunner:
     def __init__(
         self,
-        config_synthesis_runner: ConfigSynthesisRunner
+        cfg_synthesis_runner: CfgSynthesisRunner
     ) -> None:
         """
         Initializes the SynthesisRunner with synthesis paths and execution configurations.
@@ -45,7 +44,7 @@ class SynthesisRunner:
         Returns:
             None
         """
-        self._cfg: ConfigSynthesisRunner = config_synthesis_runner
+        self._cfg: CfgSynthesisRunner = cfg_synthesis_runner
 
     def _execute_vivado(
             self,
@@ -82,20 +81,22 @@ class SynthesisRunner:
         #   - False: Suppresses automatic crash.
         #? text: True -> Tells Python to decode the raw binary byte streams into strings.
         result: CompletedProcess[str] = subprocess.run(
-            cmd,
+            args = cmd,
             cwd = self._cfg.synth_dir_path,
             capture_output = True,
             check = False,
             text = True
         )
-
         # Checks whether any failure happened.
-        if result.returncode != 0:
+        result_returncode: int = result.returncode
+        if result_returncode != 0:
             print()
             print("[VIVADO EXECUTION FAILED]")
             print(result.stdout)
             print(result.stderr)
-            raise RuntimeError(f"Vivado failed with exit code {result.returncode}. See output above.")
+            raise RuntimeError(
+                f"Vivado failed with exit code {result_returncode}. See output above."
+            )
 
         if not should_update_readme:
             print("Vivado process finished successfully.")

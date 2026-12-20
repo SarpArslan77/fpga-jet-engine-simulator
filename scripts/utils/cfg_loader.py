@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 # ------- Custom. -------
-from scripts.python.quantize import quantize_float
+from scripts.utils.quantize import quantize_float
 
 #* ======= Data Class Initializations =======
 @dataclass(frozen = True, slots = True)
@@ -423,11 +423,13 @@ class TestbenchConfig:
         max_thermal_threshold_cross_duration (float): Maximum allowed timeout duration for thermal trip [s].
         axi_decoupled_delay_cycles (int): Deliberate bus clock cycle delay injected between decoupled
             write address (AW) and write data (W) phases [clock cycles].
+        smoke_test_fuel_flow (float): Fuel flow rate during the smoke tests.
     """
     smoke_test_duration: float
     compressor_stall_test_duration: float
     max_thermal_threshold_cross_duration: float
     axi_decoupled_delay_cycles: int
+    smoke_test_fuel_flow: float
 
     def __post_init__(self) -> None:
         """
@@ -500,11 +502,11 @@ class MemoryConfig:
     Attributes:
         mem_size_bytes (int): Total allocated memory capacity in bytes (must be a
             4-byte aligned power of two, e.g., 16384 for 16 KB).
-        mem_init_hex_file (str): Filename or path to the hexadecimal firmware image
+        mem_init_hex_file_name (str): Filename or path to the hexadecimal firmware image
             loaded via $readmemh (empty string for uninitialized scratchpad RAM).
     """
     mem_size_bytes: int
-    mem_init_hex_file: str
+    mem_init_hex_file_name: str
 
     def __post_init__(self) -> None:
         """
@@ -512,7 +514,7 @@ class MemoryConfig:
 
         Raises:
             ValueError: If mem_size_bytes is non-positive, not 4-byte aligned, not a
-                power of two, or if mem_init_hex_file is malformed.
+                power of two, or if mem_init_hex_file_name is malformed.
 
         Returns:
             None
@@ -532,19 +534,19 @@ class MemoryConfig:
                 f"mem_size_bytes ({self.mem_size_bytes}) must be a power of two for hardware addressing"
             )
 
-        if self.mem_init_hex_file != "":
-            if not self.mem_init_hex_file.strip() or (self.mem_init_hex_file != self.mem_init_hex_file.strip()):
+        if self.mem_init_hex_file_name != "":
+            if not self.mem_init_hex_file_name.strip() or (self.mem_init_hex_file_name != self.mem_init_hex_file_name.strip()):
                 raise ValueError(
-                    f"mem_init_hex_file must not be whitespace or contain leading/trailing spaces, got '{self.mem_init_hex_file}'"
+                    f"mem_init_hex_file_name must not be whitespace or contain leading/trailing spaces, got '{self.mem_init_hex_file_name}'"
                 )
 
-            if not self.mem_init_hex_file.endswith((".mem", ".hex")):
+            if not self.mem_init_hex_file_name.endswith((".mem", ".hex")):
                 raise ValueError(
-                    f"mem_init_hex_file must have a '.mem' or '.hex' extension, got '{self.mem_init_hex_file}'"
+                    f"mem_init_hex_file_name must have a '.mem' or '.hex' extension, got '{self.mem_init_hex_file_name}'"
                 )
 
 @dataclass(frozen = True, slots = True)
-class SystemConfig:
+class SystemCfg:
     """
     Unified top-level system configuration container for the jet engine digital twin.
 
@@ -598,7 +600,7 @@ class SystemConfig:
             )
 
 #* ======= Config Loader Class =======
-class ConfigLoader:
+class CfgLoader:
     """
     Configuration parser, schema validator, and Central Single Source of Truth (CSST) factory.
 
@@ -684,14 +686,15 @@ class ConfigLoader:
                     "smoke_test_duration",
                     "compressor_stall_test_duration",
                     "max_thermal_threshold_cross_duration",
-                    "axi_decoupled_delay_cycles"
+                    "axi_decoupled_delay_cycles",
+                    "smoke_test_fuel_flow"
                 },
                 "calibration": {
                     "cooling_ratio"
                 },
                 "memory": {
                     "mem_size_bytes",
-                    "mem_init_hex_file"
+                    "mem_init_hex_file_name"
                 }
             }
 
@@ -725,10 +728,10 @@ class ConfigLoader:
                     f"Schema validation failed! Unmapped attributes detected in config.toml:\n  - {formatted_errors}"
                 )
 
-    def load_config (
+    def load_cfg (
             self,
-            config_file_path: Path
-    ) -> SystemConfig:
+            cfg_file_path: Path
+    ) -> SystemCfg:
         """
         Loads, validates, and transforms config.toml into a validated SystemConfig instance.
 
@@ -752,7 +755,7 @@ class ConfigLoader:
         # Reads the file.
         try:
             with open(
-                config_file_path,
+                cfg_file_path,
                 mode = "rb"
             ) as file:
                 cfg: dict[str, Any] = tomllib.load(file)
@@ -880,7 +883,8 @@ class ConfigLoader:
             smoke_test_duration = cfg["testbench"]["smoke_test_duration"],
             compressor_stall_test_duration = cfg["testbench"]["compressor_stall_test_duration"],
             max_thermal_threshold_cross_duration = cfg["testbench"]["max_thermal_threshold_cross_duration"],
-            axi_decoupled_delay_cycles = cfg["testbench"]["axi_decoupled_delay_cycles"]
+            axi_decoupled_delay_cycles = cfg["testbench"]["axi_decoupled_delay_cycles"],
+            smoke_test_fuel_flow = cfg["testbench"]["smoke_test_fuel_flow"]
         )
 
         # -> Calibration.
@@ -891,7 +895,7 @@ class ConfigLoader:
         # -> Memory.
         memory_cfg = MemoryConfig(
             mem_size_bytes = cfg["memory"]["mem_size_bytes"],
-            mem_init_hex_file = cfg["memory"]["mem_init_hex_file"]
+            mem_init_hex_file_name = cfg["memory"]["mem_init_hex_file_name"]
         )
 
         # -> System.
@@ -915,6 +919,6 @@ class ConfigLoader:
             "testbench": testbench_cfg
         }
 
-        system_cfg = SystemConfig(**cfg_dataclasses)
+        system_cfg = SystemCfg(**cfg_dataclasses)
 
         return system_cfg

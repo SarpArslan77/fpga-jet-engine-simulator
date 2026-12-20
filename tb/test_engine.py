@@ -1,9 +1,8 @@
 
-#* test_engine.py
+#* tb/test_engine.py
 
 #* ======= Libraries =======
-# ------- Native. -------
-import json
+# ------- Natives. -------
 import logging
 
 from dataclasses import dataclass
@@ -42,9 +41,12 @@ from numpy import int64
 from numpy.typing import NDArray
 from pandas import DataFrame
 
+# ------- Custom. -------
+from scripts.utils.load_json import load_json
+
 #* ======= Aircraft Engine Testers Config Dataclass =======
 @dataclass(frozen = True)
-class ConfigEngineTester:
+class CfgEngineTester:
     """
     Configuration dataclass holding memory-mapped register offsets and verification parameters.
 
@@ -60,6 +62,7 @@ class ConfigEngineTester:
         addr_temperature (int): Byte address offset for Exhaust Gas Temperature telemetry in Q16.16 format (0x14).
         addr_fault_injection (int): Byte address offset for Hardware Fault-Injection Register (0x18).
         software_results_file_path_str (str): Path string to the golden reference CSV dataset.
+        cfg_json_file_name (str): Name of the loaded configuration json file for engine testbench.
         simulation_step (float): Discrete integration step size (dt) in seconds [s].
         total_simulation_time (float): Total physical duration of the reference verification cycle [s].
         fractional_bit_width (int): Number of fractional bits used in fixed-point representation.
@@ -90,10 +93,11 @@ class ConfigEngineTester:
 
     # ------- Engine. -------
     max_exhaust_gas_temperature: int
-
     smoke_test_duration: float
     compressor_stall_test_duration: float
     max_thermal_threshold_cross_duration: float
+
+    # ------- AXI4-Lite. -------
     axi_decoupled_delay_cycles: int
 
 #* ======= Aircraft Engine Tester =======
@@ -107,7 +111,7 @@ class EngineTester:
     """
     def __init__(
             self,
-            config_engine_tester: ConfigEngineTester
+            cfg_engine_tester: CfgEngineTester
     ) -> None:
         """
         Initializes the EngineTester verification harness with testbench configurations.
@@ -119,7 +123,7 @@ class EngineTester:
         Returns:
             None
         """
-        self._cfg: ConfigEngineTester = config_engine_tester
+        self._cfg: CfgEngineTester = cfg_engine_tester
 
     #? async: Defines a coroutine function.
     async def __perform_synchronous_reset(
@@ -326,9 +330,8 @@ class EngineTester:
         dut._log.info(msg = "Engine start commanded! Running simulation...")
 
         # Waits for Euoler integration cycles.
-        smoke_test_cycle: int = round(self._cfg.smoke_test_duration / self._cfg.simulation_step)
-
-        for _ in range(smoke_test_cycle):
+        smoke_test_cycle_amount: int = round(self._cfg.smoke_test_duration / self._cfg.simulation_step)
+        for _ in range(smoke_test_cycle_amount):
             await RisingEdge(dut.irq)
 
         # Reads the data back over the bus.
@@ -625,7 +628,9 @@ class EngineTester:
 
             # Safety mechanism, stops the loop if it passes its maximum time threshold.
             if (thermal_threshold_cross_cycle >= max_thermal_threshold_cross_cycle) and not is_thermal_threshold_crossed:
-                raise TimeoutError(f"Timeout! Engine failed to trip within {max_thermal_threshold_cross_cycle} cycles.")
+                raise TimeoutError(
+                    f"Timeout! Engine failed to trip within {max_thermal_threshold_cross_cycle} cycles."
+                )
 
         # Waits one tick for the FSM to latch the trip state.
         await RisingEdge(dut.clk_en_1ms)
@@ -851,48 +856,6 @@ class EngineTester:
             addr = self._cfg.addr_fuel_flow_cmd
         )
 
-#* ======= Helper Functions =======
-# ------- JSON Loader. -------
-def load_config() -> dict[str, Any]:
-    """
-    Loads and parses the testbench JSON configuration file.
-
-    Resolves the configuration file path relative to the test directory to ensure
-    consistent loading regardless of whether the simulator changes the working directory.
-
-    Returns:
-        dict[str, Any]: Parsed configuration dictionary mapping test module stems
-            to their respective parameter dictionaries.
-    """
-    # Imports the JSON file.
-    #? When Cocotb executes the tests through the runner, it switches the
-    #   current working directory to the simulators output folder 'sim_build'.
-    #   --> Absolute path has to be passed and not just json file name.
-    MAIN_DIR_PATH: Path = Path(__file__).resolve().parent
-    JSON_FILE_PATH: Path = MAIN_DIR_PATH / "config.json"
-
-    try:
-        with open(
-            file = JSON_FILE_PATH,
-            mode = "r",
-            encoding = "utf-8"
-        ) as f:
-            config: dict[str, dict[str, Any]] = json.load(f)
-    except FileNotFoundError as err:
-        raise FileNotFoundError(
-            f"Cocotb testbench configuration file not found at '{JSON_FILE_PATH}'."
-        ) from err
-    except json.JSONDecodeError as err:
-        #? err.lineno: Row number of the encountered error.
-        #? err.colno: Column number of the encountered error.
-        #? err.msg: Message of the encountered error.
-        raise ValueError(
-            f"Corrupt or malformed JSON syntax encountered in '{JSON_FILE_PATH}' "
-            f"at line {err.lineno}, column {err.colno}: {err.msg}"
-        ) from err
-
-    return config
-
 #* ======= Cocotb Test Entry Points =======
 #? @cocotb.test(): Function decorator, registers an 'async def' function
 #   as an official executable test case in the verification suite.
@@ -912,16 +875,16 @@ async def test_engine_smoke(dut: Any) -> None:
         None
     """
     # Loads the config file.
-    config: dict[str, Any] = load_config()
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     #? .stem: Retrieves the active file names, without the extension.
     # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
-    active_file_config: dict[str, Any] = config[active_file_name]
-    config_engine_tester = ConfigEngineTester(**active_file_config)
-    tester = EngineTester(config_engine_tester = config_engine_tester)
+    active_file_cfg: dict[str, Any] = cfg[active_file_name]
+    cfg_engine_tester = CfgEngineTester(**active_file_cfg)
+    engine_tester = EngineTester(cfg_engine_tester = cfg_engine_tester)
 
-    await tester.run_smoke_test(dut = dut)
+    await engine_tester.run_smoke_test(dut = dut)
 
 @cocotb.test()
 async def test_engine_golden_reference(dut: Any) -> None:
@@ -939,15 +902,15 @@ async def test_engine_golden_reference(dut: Any) -> None:
         None
     """
     # Loads the config file.
-    config: dict[str, Any] = load_config()
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
-    active_file_config: dict[str, Any] = config[active_file_name]
-    config_engine_tester = ConfigEngineTester(**active_file_config)
-    tester = EngineTester(config_engine_tester = config_engine_tester)
+    active_file_cfg: dict[str, Any] = cfg[active_file_name]
+    cfg_engine_tester = CfgEngineTester(**active_file_cfg)
+    engine_tester = EngineTester(cfg_engine_tester = cfg_engine_tester)
 
-    await tester.run_golden_reference_verification_test(dut = dut)
+    await engine_tester.run_golden_reference_verification_test(dut = dut)
 
 @cocotb.test()
 async def test_engine_compressor_stall_test(dut: Any) -> None:
@@ -965,15 +928,15 @@ async def test_engine_compressor_stall_test(dut: Any) -> None:
         None
     """
     # Loads the config file.
-    config: dict[str, Any] = load_config()
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
-    active_file_config: dict[str, Any] = config[active_file_name]
-    config_engine_tester = ConfigEngineTester(**active_file_config)
-    tester = EngineTester(config_engine_tester = config_engine_tester)
+    active_file_cfg: dict[str, Any] = cfg[active_file_name]
+    cfg_engine_tester = CfgEngineTester(**active_file_cfg)
+    engine_tester = EngineTester(cfg_engine_tester = cfg_engine_tester)
 
-    await tester.run_compressor_stall_test(dut = dut)
+    await engine_tester.run_compressor_stall_test(dut = dut)
 
 @cocotb.test()
 async def test_decoupled_axi_write(dut: Any) -> None:
@@ -992,12 +955,12 @@ async def test_decoupled_axi_write(dut: Any) -> None:
         None
     """
     # Loads the config file.
-    config: dict[str, Any] = load_config()
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
-    active_file_config: dict[str, Any] = config[active_file_name]
-    config_engine_tester = ConfigEngineTester(**active_file_config)
-    tester = EngineTester(config_engine_tester = config_engine_tester)
+    active_file_cfg: dict[str, Any] = cfg[active_file_name]
+    cfg_engine_tester = CfgEngineTester(**active_file_cfg)
+    engine_tester = EngineTester(cfg_engine_tester = cfg_engine_tester)
 
-    await tester.run_decoupled_axi_write_test(dut = dut)
+    await engine_tester.run_decoupled_axi_write_test(dut = dut)

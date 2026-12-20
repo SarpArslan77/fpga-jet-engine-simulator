@@ -41,9 +41,12 @@ dfx_runtime.txt
 # Vivado project built files.
 build/project/
 
+#* ======= Firmware =======
+build/firmware
+
 #* ======= Auto-Generated Pipeline Artifacts =======
 # Generated testbench configurations.
-tb/config.json
+tb/cfg.json
 
 #* ======= Helper Files & Directories =======
 test.py

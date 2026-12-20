@@ -10,7 +10,7 @@ from dataclasses import dataclass
 quantized_values_type = tuple[int, int, int]
 
 @dataclass(frozen = True, slots = True)
-class ConfigEngineDatapathFixedPoint:
+class CfgEngineDatapathFixedPoint:
     """
     Configuration parameters for the bit-true fixed-point arithmetic datapath.
 
@@ -55,7 +55,7 @@ class EngineDatapathFixedPoint:
     """
     def __init__(
             self,
-            config_engine_datapath_fixed_point: ConfigEngineDatapathFixedPoint
+            cfg_engine_datapath_fixed_point: CfgEngineDatapathFixedPoint
     ) -> None:
         """
         Initializes the fixed-point arithmetic datapath with physical constants and bit widths.
@@ -68,7 +68,7 @@ class EngineDatapathFixedPoint:
         Returns:
             None
         """
-        self._cfg: ConfigEngineDatapathFixedPoint = config_engine_datapath_fixed_point
+        self._cfg: CfgEngineDatapathFixedPoint = cfg_engine_datapath_fixed_point
 
     def calculate_target_values(
             self,

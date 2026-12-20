@@ -52,7 +52,7 @@ from numpy.typing import NDArray
 
 #* ======= Aircraft Engine Simulator's (Floating Type) Config Dataclass =======
 @dataclass(frozen = True)
-class ConfigAircraftEngineSimulatorFloating:
+class CfgAircraftEngineSimulatorFloating:
     """
     Configuration parameters for the continuous-time floating-point engine simulator.
 
@@ -108,7 +108,7 @@ class AircraftEngineSimulatorFloating:
     """
     def __init__(
             self,
-            config_aircraft_engine_simulator_floating: ConfigAircraftEngineSimulatorFloating
+            cfg_aircraft_engine_simulator_floating: CfgAircraftEngineSimulatorFloating
     ) -> None:
         """
         Initializes the AircraftEngineSimulatorFloating with continuous system parameters.
@@ -121,7 +121,7 @@ class AircraftEngineSimulatorFloating:
         Returns:
             None
         """
-        self._cfg: ConfigAircraftEngineSimulatorFloating = config_aircraft_engine_simulator_floating
+        self._cfg: CfgAircraftEngineSimulatorFloating = cfg_aircraft_engine_simulator_floating
 
     def _fetch_current_fuel_flow(
             self,

@@ -66,11 +66,11 @@ from pandas import DataFrame
 
 # ------- Customs. -------
 from sim_model.engine_datapath_fixed_point import EngineDatapathFixedPoint
-from scripts.python.quantize import quantize_float
+from scripts.utils.quantize import quantize_float
 
 #* ======= Aircraft Engine Simulator's (Fixed Point Type) Config Dataclass =======
 @dataclass(frozen = True)
-class ConfigAircraftEngineSimulatorFixedPoint:
+class CfgAircraftEngineSimulatorFixedPoint:
     """
     Configuration parameters for the discrete fixed-point engine simulator.
 
@@ -143,7 +143,7 @@ class AircraftEngineSimulatorFixedPoint:
     """
     def __init__(
             self,
-            config_aircraft_engine_simulator_fixed_point: ConfigAircraftEngineSimulatorFixedPoint,
+            cfg_aircraft_engine_simulator_fixed_point: CfgAircraftEngineSimulatorFixedPoint,
             engine_datapath_fixed_point: EngineDatapathFixedPoint
     ) -> None:
         """
@@ -159,7 +159,7 @@ class AircraftEngineSimulatorFixedPoint:
         Returns:
             None
         """
-        self._cfg: ConfigAircraftEngineSimulatorFixedPoint = config_aircraft_engine_simulator_fixed_point
+        self._cfg: CfgAircraftEngineSimulatorFixedPoint = cfg_aircraft_engine_simulator_fixed_point
         self._engine_datapath_fixed_point: EngineDatapathFixedPoint = engine_datapath_fixed_point
 
     def _fetch_current_fuel_flow(

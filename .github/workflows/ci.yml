@@ -60,6 +60,7 @@ jobs:
           filters: |
             engine:
               - ".github/workflows/ci.yml"
+              - "firmware/**"
               - "rtl/**"
               - "scripts/**"
               - "sim_model/**"
@@ -69,23 +70,25 @@ jobs:
               - "Makefile"
               - "requirements.txt"
 
-      # Installs Icarus Verilog simulator via apt. 
-      - name: Install Icarus Verilog (iverilog)
+      # Installs Icarus Verilog simulator and RISC-V toolchain via apt.
+      - name: Install Icarus Verilog & RISC-V Toolchain.
         if: steps.filter.outputs.engine == 'true' || github.event_name == 'workflow_dispatch'
         #? run: | -> Runs Bash shell commands in terminal.
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             #? apt: Ubuntu's package manager.
             sudo apt-get update
-            sudo apt-get install -y iverilog
+            sudo apt-get install -y iverilog gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
           elif [ "$RUNNER_OS" = "macOS" ]; then
             brew install icarus-verilog
           fi
 
-      # Verifies simulator is installed.
-      - name: Check iverilog Version
+      # Verifies simulator and toolchain are installed.
+      - name: Check Tool Versions
         if: steps.filter.outputs.engine == 'true' || github.event_name == 'workflow_dispatch'
-        run: iverilog -V
+        run: |
+          iverilog -V
+          riscv64-unknown-elf-gcc --version
 
       # Sets up the Python environment.
       - name: Set up Python
@@ -122,8 +125,8 @@ jobs:
           name: simulation-results-${{ matrix.os }}
           #? path: Specifies which folders to zip.
           path: |
-            software_results.csv
-            sim_build/
+            data/software_results.csv
+            build/
           if-no-files-found: ignore
 
   run-simulation-gate:

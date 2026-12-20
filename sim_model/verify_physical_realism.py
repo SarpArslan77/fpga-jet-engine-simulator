@@ -27,7 +27,7 @@ histories_type = tuple[
 quantized_values_type = tuple[int, int, int]
 
 @dataclass(frozen = True, slots = True)
-class ConfigPhysicalRealismVerifier:
+class CfgPhysicalRealismVerifier:
     """
     Configuration parameters governing the empirical SR-30 physical realism verification.
 
@@ -79,7 +79,7 @@ class PhysicalRealismVerifier:
     """
     def __init__(
             self,
-            config_physical_realism_verifier: ConfigPhysicalRealismVerifier,
+            cfg_physical_realism_verifier: CfgPhysicalRealismVerifier,
             engine_datapath_fixed_point: EngineDatapathFixedPoint
     ) -> None:
         """
@@ -94,7 +94,7 @@ class PhysicalRealismVerifier:
         Returns:
             None
         """
-        self._cfg: ConfigPhysicalRealismVerifier = config_physical_realism_verifier
+        self._cfg: CfgPhysicalRealismVerifier = cfg_physical_realism_verifier
         self._engine_datapath_fixed_point: EngineDatapathFixedPoint = engine_datapath_fixed_point
 
     def _load_benchmark(self) -> tuple[NDArray[int64], quantized_values_type]:
