@@ -12,7 +12,7 @@ from typing import Callable
 
 #* ======= Executable Locater Config Dataclass =======
 @dataclass(frozen = True, slots = True)
-class ConfigExecutableLocater:
+class CfgExecutableLocater:
     """
     Configuration dataclass storing fallback executable filesystem paths.
 
@@ -27,11 +27,14 @@ class ConfigExecutableLocater:
             Verilator binary or installation root directory. Defaults to None.
         hardcoded_vivado_path (Path | None): Optional filesystem path to a
             Vivado binary or installation root directory. Defaults to None.
+        hardcoded_riscv_toolchain_path (Path | None): Optional filesystem path to
+            RISC-V Toolchain or installation root directory. Defaults to None.
     """
     # Hardcoded Paths.
     hardcoded_iverilog_path: Path | None = None
     hardcoded_verilator_path: Path | None = None
     hardcoded_vivado_path: Path | None = None
+    hardcoded_riscv_toolchain_path: Path | None = None
 
 #* ======= Executable Locater Class =======
 class ExecutableLocater:
@@ -46,7 +49,7 @@ class ExecutableLocater:
     """
     def __init__(
             self,
-            config_executable_locater: ConfigExecutableLocater
+            cfg_executable_locater: CfgExecutableLocater
     ) -> None:
         """
         Initializes the ExecutableLocater instance with locator configurations.
@@ -58,7 +61,7 @@ class ExecutableLocater:
         Returns:
             None
         """
-        self._cfg: ConfigExecutableLocater = config_executable_locater
+        self._cfg: CfgExecutableLocater = cfg_executable_locater
 
     def _get_binary_name(
             self,
@@ -112,9 +115,9 @@ class ExecutableLocater:
 
         return None
 
-    def _search_in_common_installation_directories(
+    def _search_in_common_installation_dirs(
             self,
-            executable_common_installation_directories: list[Path],
+            executable_common_installation_dirs: list[Path],
             executable_relative_path: Path
     ) -> Path | None:
         """
@@ -125,7 +128,7 @@ class ExecutableLocater:
         specified relative binary executable.
 
         Args:
-            executable_common_installation_directories (list[Path]): List of directory roots
+            executable_common_installation_dirs (list[Path]): List of directory roots
                 known to host the target software package.
             executable_relative_path (Path): Relative path from the root directory to the binary.
 
@@ -133,9 +136,9 @@ class ExecutableLocater:
             Path | None: Absolute filesystem path to the discovered executable, or None if missing.
         """
         # Searches in common installation directories.
-        for directory in executable_common_installation_directories:
-            if (directory.exists() and directory.is_dir()):
-                executable_path = directory / executable_relative_path
+        for dir in executable_common_installation_dirs:
+            if (dir.exists() and dir.is_dir()):
+                executable_path = dir / executable_relative_path
                 if executable_path.is_file():
                     return executable_path
 
@@ -177,9 +180,9 @@ class ExecutableLocater:
 
         return None
 
-    def _search_in_system_environment(
+    def _search_in_system_env(
             self,
-            environment_variable_name: str,
+            env_variable_name: str,
             executable_relative_path: Path
     ) -> Path | None:
         """
@@ -189,14 +192,14 @@ class ExecutableLocater:
         or 'IVERILOG_HOME'), joining it with the relative binary path to verify presence.
 
         Args:
-            environment_variable_name (str): Name of the environment variable containing the base directory.
+            env_variable_name (str): Name of the environment variable containing the base directory.
             executable_relative_path (Path): Relative path from the environment directory to the binary.
 
         Returns:
             Path | None: Absolute path to the resolved executable if verified, otherwise None.
         """
         # Searches in system environment variables.
-        executable_env_dir: str | None = os.environ.get(environment_variable_name, None)
+        executable_env_dir: str | None = os.environ.get(env_variable_name, None)
         if executable_env_dir:
             # Combines the folder path with the executable path.
             executable_path = Path(executable_env_dir) / executable_relative_path
@@ -288,12 +291,12 @@ class ExecutableLocater:
         # List of all search functions, executed one-by-one in strict priority order.
         search_operations: list[Callable[[], Path | None]] = [
             lambda: self._search_in_system_path(system_cmds = "iverilog"),
-            lambda: self._search_in_system_environment(
-                environment_variable_name = "IVERILOG_HOME",
+            lambda: self._search_in_system_env(
+                env_variable_name = "IVERILOG_HOME",
                 executable_relative_path = relative_path
             ),
-            lambda: self._search_in_common_installation_directories(
-                executable_common_installation_directories = common_installation_dirs,
+            lambda: self._search_in_common_installation_dirs(
+                executable_common_installation_dirs = common_installation_dirs,
                 executable_relative_path = relative_path
             ),
             lambda: self._check_hardcoded_path(
@@ -301,15 +304,17 @@ class ExecutableLocater:
                 executable_relative_path = relative_path
             )
         ]
-
         for search_operation in search_operations:
             path: Path | None = search_operation()
             if path is not None:
                 return path
 
         # IF none of the paths are valid, than raises an error.
-        fallback_info = f"'{self._cfg.hardcoded_iverilog_path}'" if self._cfg.hardcoded_iverilog_path else "None provided"
-
+        fallback_info = (
+            f"'{self._cfg.hardcoded_iverilog_path}'"
+            if self._cfg.hardcoded_iverilog_path
+            else "None provided"
+        )
         raise FileNotFoundError(
             "\n"
             "================================================================================\n"
@@ -379,13 +384,17 @@ class ExecutableLocater:
 
         # List of all search functions, executed one-by-one in strict priority order.
         search_operations: list[Callable[[], Path | None]] = [
-            lambda: self._search_in_system_path(system_cmds = ("verilator_bin", "verilator")),
-            lambda: self._search_in_system_environment(
-                environment_variable_name = "VERILATOR_ROOT",
+            lambda: self._search_in_system_path(system_cmds = (
+                    "verilator_bin",
+                    "verilator"
+                )
+            ),
+            lambda: self._search_in_system_env(
+                env_variable_name = "VERILATOR_ROOT",
                 executable_relative_path = relative_path
             ),
-            lambda: self._search_in_common_installation_directories(
-                executable_common_installation_directories = common_installation_dirs,
+            lambda: self._search_in_common_installation_dirs(
+                executable_common_installation_dirs = common_installation_dirs,
                 executable_relative_path = relative_path
             ),
             lambda: self._check_hardcoded_path(
@@ -393,7 +402,6 @@ class ExecutableLocater:
                 executable_relative_path = relative_path
             )
         ]
-
         for search_operation in search_operations:
             path: Path | None = search_operation()
             if path is not None:
@@ -403,8 +411,11 @@ class ExecutableLocater:
                 return path
 
         # IF none of the paths are valid, than raises an error.
-        fallback_info = f"'{self._cfg.hardcoded_verilator_path}'" if self._cfg.hardcoded_verilator_path else "None provided"
-
+        fallback_info = (
+            f"'{self._cfg.hardcoded_verilator_path}'"
+            if self._cfg.hardcoded_verilator_path
+            else "None provided"
+        )
         raise FileNotFoundError(
             "\n"
             "================================================================================\n"
@@ -467,12 +478,12 @@ class ExecutableLocater:
         # List of all search functions, executed one-by-one in strict priority order.
         search_operations: list[Callable[[], Path | None]] = [
             lambda: self._search_in_system_path(system_cmds = "vivado"),
-            lambda: self._search_in_system_environment(
-                environment_variable_name = "XILINX_VIVADO",
+            lambda: self._search_in_system_env(
+                env_variable_name = "XILINX_VIVADO",
                 executable_relative_path = relative_path
             ),
-            lambda: self._search_in_common_installation_directories(
-                executable_common_installation_directories = common_installation_dirs,
+            lambda: self._search_in_common_installation_dirs(
+                executable_common_installation_dirs = common_installation_dirs,
                 executable_relative_path = relative_path
             ),
             lambda: self._check_hardcoded_path(
@@ -480,15 +491,17 @@ class ExecutableLocater:
                 executable_relative_path = relative_path
             )
         ]
-
         for search_operation in search_operations:
             path: Path | None = search_operation()
             if path is not None:
                 return path
 
         # IF none of the paths are valid, than raises an error.
-        fallback_info = f"'{self._cfg.hardcoded_verilator_path}'" if self._cfg.hardcoded_verilator_path else "None provided"
-
+        fallback_info = (
+            f"'{self._cfg.hardcoded_verilator_path}'"
+            if self._cfg.hardcoded_verilator_path
+            else "None provided"
+        )
         raise FileNotFoundError(
             "\n"
             "================================================================================\n"
@@ -503,5 +516,99 @@ class ExecutableLocater:
             f"  4. User fallback path: {fallback_info}\n\n"
             "Recommendations:\n"
             "  - Ensure Vivado is installed and 'bin/vivado' is in PATH or XILINX_VIVADO.\n"
+            "================================================================================"
+        )
+
+    def locate_riscv_toolchain(self) -> Path:
+        """
+        Performs a multi-tier search to locate the RISC-V cross-compiler ('riscv-none-elf-gcc') binary.
+
+        The search hierarchy evaluates:
+        1. System 'PATH' environment variable via shell lookup ('riscv-none-elf-gcc',
+           'riscv32-unknown-elf-gcc', and 'riscv64-unknown-elf-gcc').
+        2. The 'RISCV_HOME' environment variable.
+        3. Standard platform installation directories (Windows, Linux, and macOS).
+        4. Optional hardcoded fallback configuration.
+
+        Raises:
+            FileNotFoundError: If the RISC-V toolchain executable cannot be resolved across any
+                of the search tiers, with troubleshooting advice for Windows, Linux, and macOS.
+
+        Returns:
+            Path: Absolute filesystem path to the located RISC-V GCC executable.
+        """
+        # ------- Layer-Wise Search of RISC-V Toolchain. -------
+        # Finds out the binary name from the OS.
+        relative_path: Path = self._get_binary_name(
+            windows_binary_name = "bin/riscv-none-elf-gcc.exe",
+            linux_binary_name = "bin/riscv-none-elf-gcc"
+        )
+
+        # Defines common installation paths.
+        common_installation_dirs: list[Path] = [
+            # Windows.
+            Path("C:/riscv-none-elf-gcc"),
+            Path("C:/tools/riscv-none-elf-gcc"),
+            Path("C:/Program Files/xPack/riscv-none-elf-gcc"),
+
+            # Linux & Intel macOS.
+            Path("/usr"),
+            Path("/usr/local"),
+            Path("/opt/riscv"),
+            Path("/opt/xpack-riscv-none-elf-gcc"),
+
+            # Apple Silicon macOS.
+            Path("/opt/homebrew")
+        ]
+
+        # List of all seach funtions, executed one-by-one in strict priority order.
+        search_operations: list[Callable[[], Path | None]] = [
+            lambda: self._search_in_system_path(system_cmds = (
+                    "riscv-none-elf-gcc",
+                    "riscv32-unknown-elf-gcc",
+                    "riscv64-unknown-elf-gcc"
+                )
+            ),
+            lambda: self._search_in_system_env(
+                env_variable_name = "RISCV_HOME",
+                executable_relative_path = relative_path
+            ),
+            lambda: self._search_in_common_installation_dirs(
+                executable_common_installation_dirs = common_installation_dirs,
+                executable_relative_path = relative_path
+            ),
+            lambda: self._check_hardcoded_path(
+                hardcoded_path = self._cfg.hardcoded_riscv_toolchain_path,
+                executable_relative_path = relative_path
+            )
+        ]
+        for search_operation in search_operations:
+            path: Path | None = search_operation()
+            if path is not None:
+                return path
+
+        # IF none of paths are valid, than raises an error.
+        fallback_info = (
+            f"'{self._cfg.hardcoded_riscv_toolchain_path}'"
+            if self._cfg.hardcoded_riscv_toolchain_path
+            else "None provided"
+        )
+        raise FileNotFoundError(
+            "\n"
+            "================================================================================\n"
+            "ERROR: RISC-V Embedded GCC toolchain ('riscv-none-elf-gcc') could not be located.\n"
+            "================================================================================\n"
+            "The firmware builder requires the RISC-V GNU toolchain to compile and link code.\n\n"
+            "Searched Locations:\n"
+            "  1. System 'PATH' environment variable.\n"
+            "  2. 'RISCV_HOME' environment variable.\n"
+            "  3. Standard platform installation directories:\n"
+            f"     - {[str(p) for p in common_installation_dirs]}\n"
+            f"  4. User fallback path: {fallback_info}\n\n"
+            "Recommendations:\n"
+            "  - Windows: Extract xPack GNU RISC-V Embedded GCC or run 'scoop install riscv-none-elf-gcc'\n"
+            "  - Linux (Ubuntu/Debian): Extract xPack GNU RISC-V GCC to /opt/riscv and add bin/ to PATH\n"
+            "  - macOS: Run 'brew install riscv-gnu-toolchain'\n"
+            "  - Or set the 'RISCV_HOME' environment variable to your toolchain root directory.\n"
             "================================================================================"
         )
