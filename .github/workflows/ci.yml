@@ -78,7 +78,7 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then
             #? apt: Ubuntu's package manager.
             sudo apt-get update
-            sudo apt-get install -y iverilog gcc-rsicv64-unknown-elf binutils-riscv64-unknown-elf
+            sudo apt-get install -y iverilog gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
           elif [ "$RUNNER_OS" = "macOS" ]; then
             brew install icarus-verilog
           fi
