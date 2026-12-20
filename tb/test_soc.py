@@ -79,7 +79,7 @@ class SocTester:
 @cocotb.test()
 async def test_engine_smoke(dut: Any) -> None:
     # Loads the config file.
-    cfg: dict[str, Any] = load_json(cfg_json_file_name = "cfg")
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     # Extracts the current file parameters from the JSON file.
     active_file_name: str =  Path(__file__).stem

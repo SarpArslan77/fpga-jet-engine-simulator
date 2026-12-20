@@ -875,7 +875,7 @@ async def test_engine_smoke(dut: Any) -> None:
         None
     """
     # Loads the config file.
-    cfg: dict[str, Any] = load_json(cfg_json_file_name = "cfg.json")
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     #? .stem: Retrieves the active file names, without the extension.
     # Extracts the current files parameters from the JSON file.
@@ -902,7 +902,7 @@ async def test_engine_golden_reference(dut: Any) -> None:
         None
     """
     # Loads the config file.
-    cfg: dict[str, Any] = load_json(cfg_json_file_name = "cfg.json")
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
@@ -928,7 +928,7 @@ async def test_engine_compressor_stall_test(dut: Any) -> None:
         None
     """
     # Loads the config file.
-    cfg: dict[str, Any] = load_json(cfg_json_file_name = "cfg.json")
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
@@ -955,7 +955,7 @@ async def test_decoupled_axi_write(dut: Any) -> None:
         None
     """
     # Loads the config file.
-    cfg: dict[str, Any] = load_json(cfg_json_file_name = "cfg.json")
+    cfg: dict[str, Any] = load_json(json_file_path = Path(__file__).resolve().parent / "cfg.json")
 
     # Extracts the current files parameters from the JSON file.
     active_file_name: str = Path(__file__).stem
