@@ -224,10 +224,10 @@ module soc_top #(
         .mem_axi_rdata(cpu_axi_rdata),
 
         // ~> Unuseds.
-        .pcpi_wr(0),
-        .pcpi_rd(0),
-        .pcpi_wait(0),
-        .pcpi_ready(0),
+        .pcpi_wr(1'b0),
+        .pcpi_rd(32'b0),
+        .pcpi_wait(1'b0),
+        .pcpi_ready(1'b0),
 
         // Output.
         .trap(trap),
