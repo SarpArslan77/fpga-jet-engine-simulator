@@ -66,7 +66,8 @@ if __name__ == "__main__":
 
     FIRMWARE_DIR_PATH: Path = MAIN_DIR_PATH / "firmware"
     ASM_DIR_PATH: Path = FIRMWARE_DIR_PATH / "asm"
-    ASSEMBLY_FILE_PATH: Path = ASM_DIR_PATH / "smoke_test.s"
+    C_DIR_PATH: Path = FIRMWARE_DIR_PATH / "c"
+    LINKER_FILE_PATH: Path = FIRMWARE_DIR_PATH / "linker.ld"
 
     RTL_DIR_PATH: Path = MAIN_DIR_PATH / "rtl"
     ENGINE_DIR_PATH: Path = RTL_DIR_PATH / "engine"
@@ -380,8 +381,8 @@ if __name__ == "__main__":
 
         if verilator_executable_path is not None:
             rtl_include_flags: list[str] = [
-                f"-I{d}"
-                for d in [
+                f"-I{include_flag}"
+                for include_flag in [
                     RTL_DIR_PATH,
                     *sorted(dir for dir in RTL_DIR_PATH.rglob("*")
                     if dir.is_dir())
@@ -603,10 +604,15 @@ if __name__ == "__main__":
 
     # -> Firmware Builder.
     cfg_firmware_builder = CfgFirmwareBuilder(
-        assembly_file_path = ASSEMBLY_FILE_PATH,
-        build_firmware_dir_Path = BUILD_FIRMWARE_DIR_PATH,
-        instruction_memory_base_addr_str = "0x00000000", #TODO Where to set this up as param
-        mem_file_name = cfg.memory.mem_init_hex_file_name,
+        firmware_src_file_paths = [
+            ASM_DIR_PATH / "crt0.s",
+            C_DIR_PATH / "main.c"
+        ],
+        build_firmware_dir_path = BUILD_FIRMWARE_DIR_PATH,
+        include_dir_paths = [C_DIR_PATH],
+        linker_file_path = LINKER_FILE_PATH,
+        firmware_output_file_name = "firmware_output",
+        mem_init_hex_file_name = cfg.memory.mem_init_hex_file_name,
         mem_size_bytes = cfg.memory.mem_size_bytes
     )
     firmware_builder = FirmwareBuilder(
