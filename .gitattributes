@@ -14,6 +14,7 @@
 *.rpt                   linguist-generated
 *.mem                   linguist-generated
 *.hex                   linguist-generated
+*.ld                    linguist-vendored
 build/**                linguist-vendored
 build_synth/**          linguist-vendored
 sim_build/**            linguist-vendored
@@ -23,26 +24,27 @@ docs/**                 linguist-documentation
 # ==============================================================================
 # 3. VENDOR THIRD-PARTY HARDWARE IP
 # ==============================================================================
-# Exclude external CPU core so stats reflect your custom digital twin RTL
-rtl/picorv32/**         linguist-vendored
+
 
 # ==============================================================================
 # 4. TRIM AUXILIARY PYTHON (TOOLING & INFRASTRUCTURE)
 # ==============================================================================
 tb/**                   linguist-vendored
-scripts/python/**       linguist-vendored
+scripts/evaluation/**   linguist-vendored
 scripts/lint/**         linguist-vendored
+scripts/toolchains/**   linguist-vendored
+scripts/utils/**        linguist-vendored
 
 # ==============================================================================
 # 5. DETECTABLE PRIMARY LANGUAGES (FPGA RTL, FIRMWARE & REFERENCE MODEL)
 # ==============================================================================
 
-# Hardware Description
+# Hardware Description (Dominant Target)
 *.v                     linguist-detectable=true linguist-language=Verilog
 *.vh                    linguist-detectable=true linguist-language=Verilog
 *.sv                    linguist-detectable=true linguist-language=SystemVerilog
 
-# Software & Firmware (Bare-metal RISC-V ECU / FADEC)
+# Software & Firmware (Bare-Metal RISC-V ECU / FADEC)
 *.s                     linguist-detectable=true linguist-language=Assembly
 *.S                     linguist-detectable=true linguist-language=Assembly
 *.c                     linguist-detectable=true linguist-language=C
