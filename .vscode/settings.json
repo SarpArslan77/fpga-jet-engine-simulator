@@ -11,6 +11,11 @@
     "*.vh": "verilog"
   },
   "material-icon-theme.files.associations": {
-    "*.vh": "h"
+    "*.vh": "h",
+    "*.mem": "hex",
+    "*.rpt": "log",
+    "*.ld": "tune",
+    ".rules.verible_lint": "verilog",
+    ".verilator_waivers.vlt": "verilog"
   }
 }

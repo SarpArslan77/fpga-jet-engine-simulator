@@ -6,6 +6,10 @@
     "lramseyer.vaporview",
     "rashwell.tcl",
 
+    // Firmware & RISC-V.
+    "zhwu95.riscv",
+    "ZixuanWang.linkerscript",
+
     // Python Toolchain.
     "ms-python.python",
     "ms-python.vscode-pylance",
