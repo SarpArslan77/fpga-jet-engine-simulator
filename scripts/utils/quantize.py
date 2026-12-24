@@ -1,5 +1,5 @@
 
-#* scripts/python//quantize_floats.py
+#* scripts/python//quantize.py
 
 def quantize_float(
         val: float,

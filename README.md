@@ -79,12 +79,12 @@ make sweep SWEEP_LOW_PERIOD=1.5 SWEEP_HIGH_PERIOD=8.0
 <!-- SYNTH_TABLE_START -->
 | Metric / Hardware Resource | Used | Available (xc7a35tcpg236-1) | Utilization [%] |
 | :--- | :--- | :--- | :--- |
-| Slice LUTs (Logic) | 1,175 | 20,800 | 5.65 % |
-| Slice Registers (Flip-Flops) | 643 | 41,600 | 1.55 % |
-| DSP48E1 Slices | 4 | 90 | 4.44 % |
-| Target Clock ($F_{\text{target}}$) | 90.91 MHz (11.00 ns) | - | - |
-| Achieved Clock ($F_{\text{max}}$) | 91.09 MHz | - | - |
-| Worst Negative Slack (WNS) | +0.022 ns | - | Timing Met |
+| **Slice LUTs (Logic)** | 1,552 | 20,800 | 7.46 % |
+| **Slice Registers (Flip-Flops)** | 701 | 41,600 | 1.69 % |
+| **DSP48E1 Slices** | 4 | 90 | 4.44 % |
+| **Target Clock ($F_{	ext{target}}$)** | 90.91 MHz<br>(11.00&nbsp;ns) | - | - |
+| **Achieved Clock ($F_{	ext{max}}$)** | **91.26 MHz** | - | - |
+| **Worst Negative Slack (WNS)** | **+0.042 ns** | - | **Timing Met** |
 
 *Raw Vivado implementation reports: [`build/synth/utilization.rpt`](build/synth/utilization.rpt) and [`build/synth/timing.rpt`](build/synth/timing.rpt).*
 <!-- SYNTH_TABLE_END -->

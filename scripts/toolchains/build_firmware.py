@@ -138,7 +138,7 @@ class FirmwareBuilder:
                 asm_assemble_cmd: list[str] = [
                     compiler_path_str,
                     "-c",
-                    "-march=rv32i",
+                    "-march=rv32im",
                     "-mabi=ilp32",
                     str(firmware_src_file_path),
                     "-o",
@@ -152,7 +152,7 @@ class FirmwareBuilder:
                 c_assemble_cmd: list[str] = [
                     compiler_path_str,
                     "-c",
-                    "-march=rv32i",
+                    "-march=rv32im",
                     "-mabi=ilp32",
                     "-O2",
                     "-ffreestanding",
@@ -186,7 +186,7 @@ class FirmwareBuilder:
         elf_file_path_str = str(self._cfg.build_firmware_dir_path / f"{elf_file_stem}.elf")
         link_cmd: list[str] = [
             compiler_path_str,
-            "-march=rv32i",
+            "-march=rv32im",
             "-mabi=ilp32",
             "-nostdlib",
             "-T",

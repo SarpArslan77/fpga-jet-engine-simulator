@@ -15,7 +15,7 @@ from scripts.utils.quantize import quantize_float
 
 #* ======= Data Class Initializations =======
 @dataclass(frozen = True, slots = True)
-class RepresentationConfig:
+class RepresentationCfg:
     """
     Configuration parameters defining fixed-point binary representation bit widths.
 
@@ -58,7 +58,7 @@ class RepresentationConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class SimulationConfig:
+class SimulationCfg:
     """
     Configuration parameters governing the discrete numerical simulation duration and step size.
 
@@ -94,7 +94,7 @@ class SimulationConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class AmbientConfig:
+class AmbientCfg:
     """
     Configuration parameters representing baseline atmospheric environmental conditions.
 
@@ -134,7 +134,7 @@ class AmbientConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class InertiaConfig:
+class InertiaCfg:
     """
     Configuration parameters governing physical inertia and aerodynamic time constants.
 
@@ -195,7 +195,7 @@ class InertiaConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class GainConfig:
+class GainCfg:
     """
     Configuration parameters defining physical thermodynamic transfer gains.
 
@@ -266,7 +266,7 @@ class GainConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class LimitConfig:
+class LimitCfg:
     """
     Configuration parameters establishing safety-critical trip boundaries and physical limits.
 
@@ -306,7 +306,7 @@ class LimitConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class SynthesisConfig:
+class SynthesisCfg:
     """
     Configuration parameters for AMD/Xilinx Vivado Out-of-Context synthesis and timing sweeps.
 
@@ -349,7 +349,7 @@ class SynthesisConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class RegisterConfig:
+class RegisterCfg:
     """
     Configuration parameters defining 32-bit AXI4-Lite memory-mapped register address offsets.
 
@@ -405,13 +405,13 @@ class RegisterConfig:
         addr_values = [addr for _, addr in addresses]
         if len(addr_values) != len(set(addr_values)):
             raise ValueError(
-                "Duplicate register addresses detected in RegisterConfig!"
+                "Duplicate register addresses detected in RegisterCfg!"
             )
 
 @dataclass(frozen = True, slots = True)
-class TestbenchConfig:
+class TbEngineCfg:
     """
-    Configuration parameters governing duration limits and timing bounds for Cocotb HIL tests.
+    Configuration parameters governing duration limits and timing bounds for engine Cocotb HIL tests.
 
     Defines execution intervals, timeout bounds, and bus protocol stagger delays for
     functional sanity checks, aerodynamic stall fault injection, thermal runaway monitoring,
@@ -423,17 +423,15 @@ class TestbenchConfig:
         max_thermal_threshold_cross_duration (float): Maximum allowed timeout duration for thermal trip [s].
         axi_decoupled_delay_cycles (int): Deliberate bus clock cycle delay injected between decoupled
             write address (AW) and write data (W) phases [clock cycles].
-        smoke_test_fuel_flow (float): Fuel flow rate during the smoke tests.
     """
     smoke_test_duration: float
     compressor_stall_test_duration: float
     max_thermal_threshold_cross_duration: float
     axi_decoupled_delay_cycles: int
-    smoke_test_fuel_flow: float
 
     def __post_init__(self) -> None:
         """
-        Validates that all testbench execution durations and cycle delays are strictly positive.
+        Validates that all engine testbench execution durations and cycle delays are strictly positive.
 
         Raises:
             ValueError: If smoke_test_duration, compressor_stall_test_duration,
@@ -463,7 +461,7 @@ class TestbenchConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class CalibrationConfig:
+class CalibrationCfg:
     """
     Configuration parameters governing empirical system identification and parameter fitting.
 
@@ -492,7 +490,7 @@ class CalibrationConfig:
             )
 
 @dataclass(frozen = True, slots = True)
-class MemoryConfig:
+class MemoryCfg:
     """
     Configuration parameters governing the System-on-Chip (SoC) memory subsystem.
 
@@ -546,6 +544,99 @@ class MemoryConfig:
                 )
 
 @dataclass(frozen = True, slots = True)
+class ControllerCfg:
+    """
+    Configuration parameters for the bare-metal C FADEC PI speed governor.
+
+    Stores continuous floating-point control gains, actuator saturation limits,
+    and target speed setpoints alongside their pre-quantized fixed-point integer
+    representations, as well as the discrete control loop period.
+
+    Attributes:
+        proportional_gain (float): Continuous proportional gain (K_p) [(kg/h) / %].
+        proportional_gain_quantized (int): Quantized proportional gain in raw LSBs.
+        integral_gain (float): Discrete-time integral gain (K_i * dt_ctrl) [(kg/h) / %].
+        integral_gain_quantized (int): Quantized integral gain in raw LSBs.
+        min_fuel_flow (float): Lower actuator saturation bound [kg/h].
+        min_fuel_flow_quantized (int): Quantized lower fuel flow bound in raw LSBs.
+        max_fuel_flow (float): Upper actuator saturation bound [kg/h].
+        max_fuel_flow_quantized (int): Quantized upper fuel flow bound in raw LSBs.
+        target_speed (float): Closed-loop rotational speed setpoint [%].
+        target_speed_quantized (int): Quantized target speed setpoint in raw LSBs.
+        control_step (float): Discrete FADEC control loop sample period (dt_ctrl) [s].
+    """
+    proportional_gain: float
+    proportional_gain_quantized: int
+
+    integral_gain: float
+    integral_gain_quantized: int
+
+    min_fuel_flow: float
+    min_fuel_flow_quantized: int
+
+    max_fuel_flow: float
+    max_fuel_flow_quantized: int
+
+    target_speed: float
+    target_speed_quantized: int
+
+    control_step: float
+
+    def __post_init__(self) -> None:
+        if self.proportional_gain < 0.0:
+            raise ValueError(
+                f"Proportional gain must be non-negative, got {self.proportional_gain}"
+            )
+        if self.integral_gain < 0.0:
+            raise ValueError(
+                f"Integral gain must be non-negative, got {self.integral_gain}"
+            )
+        if self.min_fuel_flow < 0.0:
+            raise ValueError(
+                f"Minimum fuel flow must be non-negative, got {self.min_fuel_flow}"
+            )
+        if self.max_fuel_flow <= self.min_fuel_flow:
+            raise ValueError(
+                f"Maximum fuel flow ({self.max_fuel_flow}) must exceed minimum fuel flow ({self.min_fuel_flow})"
+            )
+        if self.target_speed < 0.0:
+            raise ValueError(
+                f"Target speed must be non-negative, got {self.target_speed}"
+            )
+        if self.control_step <= 0.0:
+            raise ValueError(
+                f"Control step must be positive, got {self.control_step}"
+            )
+
+@dataclass(frozen = True, slots = True)
+class TbSocCfg:
+    """
+    Configuration parameters governing System-on-Chip (SoC) Cocotb verification tests.
+
+    Defines reference fuel flow thresholds for end-to-end RISC-V + Engine hardware-in-the-loop co-simulation
+    tests.
+
+    Attributes:
+        smoke_test_fuel_flow (float): Baseline fuel flow rate during open-loop smoke tests [kg/h].
+    """
+    smoke_test_fuel_flow: float
+
+    def __post_init__(self) -> None:
+        """
+        Validates SoC testbench fuel flow bounds.
+
+        Raises:
+            ValueError: If smoke_test_fuel_flow is non-positive.
+
+        Returns:
+            None
+        """
+        if self.smoke_test_fuel_flow <= 0.0:
+            raise ValueError(
+                f"smoke_test_fuel_flow must be positive, got {self.smoke_test_fuel_flow}"
+            )
+
+@dataclass(frozen = True, slots = True)
 class SystemCfg:
     """
     Unified top-level system configuration container for the jet engine digital twin.
@@ -554,29 +645,33 @@ class SystemCfg:
     Truth (CSST) coordinating mathematical models, hardware RTL synthesis, and verification.
 
     Attributes:
-        representation (RepresentationConfig): Fixed-point arithmetic bit-width configurations.
-        simulation (SimulationConfig): Discrete solver step size and total execution duration.
-        ambient (AmbientConfig): Atmospheric air pressure and temperature baselines.
-        inertia (InertiaConfig): Mechanical, pneumatic, and thermal time constants.
-        gain (GainConfig): Aerodynamic, combustion, and cooling transfer gains.
-        limit (LimitConfig): Overspeed and thermal meltdown safety trip thresholds.
-        synthesis (SynthesisConfig): Vivado synthesis target clock constraints and sweep bounds.
-        register (RegisterConfig): AXI4-Lite memory-mapped register address offsets.
-        testbench (TestbenchConfig): Hardware co-simulation execution bounds and test timeouts.
-        calibration (CalibrationConfig): Offline empirical system identification hyperparameters.
-        memory (MemoryConfig): Memory attributes for its modules in system-on-chip architecture.
+        representation (RepresentationCfg): Fixed-point arithmetic bit-width configurations.
+        simulation (SimulationCfg): Discrete solver step size and total execution duration.
+        ambient (AmbientCfg): Atmospheric air pressure and temperature baselines.
+        inertia (InertiaCfg): Mechanical, pneumatic, and thermal time constants.
+        gain (GainCfg): Aerodynamic, combustion, and cooling transfer gains.
+        limit (LimitCfg): Overspeed and thermal meltdown safety trip thresholds.
+        synthesis (SynthesisCfg): Vivado synthesis target clock constraints and sweep bounds.
+        register (RegisterCfg): AXI4-Lite memory-mapped register address offsets.
+        tb_engine (TbEngineCfg): Engine co-simulation execution bounds and test timeouts.
+        tb_soc (TbSocCfg): SoC co-simulation parameters and telemetry export paths.
+        calibration (CalibrationCfg): Offline empirical system identification hyperparameters.
+        memory (MemoryCfg): Memory attributes for its modules in system-on-chip architecture.
+        controller (ControllerCfg): Controller boundaries and PI-formula coefficients.
     """
-    representation: RepresentationConfig
-    simulation: SimulationConfig
-    ambient: AmbientConfig
-    inertia: InertiaConfig
-    gain: GainConfig
-    limit: LimitConfig
-    synthesis: SynthesisConfig
-    register: RegisterConfig
-    testbench: TestbenchConfig
-    calibration: CalibrationConfig
-    memory: MemoryConfig
+    representation: RepresentationCfg
+    simulation: SimulationCfg
+    ambient: AmbientCfg
+    inertia: InertiaCfg
+    gain: GainCfg
+    limit: LimitCfg
+    synthesis: SynthesisCfg
+    register: RegisterCfg
+    tb_engine: TbEngineCfg
+    tb_soc: TbSocCfg
+    calibration: CalibrationCfg
+    memory: MemoryCfg
+    controller: ControllerCfg
 
     def __post_init__(self) -> None:
         """
@@ -682,12 +777,11 @@ class CfgLoader:
                     "addr_temperature",
                     "addr_fault_injection"
                 },
-                "testbench": {
+                "tb_engine": {
                     "smoke_test_duration",
                     "compressor_stall_test_duration",
                     "max_thermal_threshold_cross_duration",
-                    "axi_decoupled_delay_cycles",
-                    "smoke_test_fuel_flow"
+                    "axi_decoupled_delay_cycles"
                 },
                 "calibration": {
                     "cooling_ratio"
@@ -695,6 +789,17 @@ class CfgLoader:
                 "memory": {
                     "mem_size_bytes",
                     "mem_init_hex_file_name"
+                },
+                "controller": {
+                    "proportional_gain",
+                    "integral_gain",
+                    "min_fuel_flow",
+                    "max_fuel_flow",
+                    "target_speed",
+                    "control_step"
+                },
+                "tb_soc": {
+                    "smoke_test_fuel_flow"
                 }
             }
 
@@ -728,28 +833,331 @@ class CfgLoader:
                     f"Schema validation failed! Unmapped attributes detected in config.toml:\n  - {formatted_errors}"
                 )
 
-    def load_cfg (
+    def _init_representation(
             self,
-            cfg_file_path: Path
-    ) -> SystemCfg:
+            cfg: dict[str, Any]
+    ) -> RepresentationCfg:
         """
-        Loads, validates, and transforms config.toml into a validated SystemConfig instance.
-
-        Executes schema verification to ensure zero unmapped or misspelled parameters exist,
-        extracts physical floating-point scalars, quantizes constants into bit-true Q16.16
-        integers via quantize_floats(), and constructs immutable system dataclasses.
+        Constructs and validates the fixed-point representation configuration.
 
         Args:
-            config_file_path (Path): Filesystem path to the root config.toml file.
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+
+        Returns:
+            RepresentationCfg: Validated fixed-point word-length configuration.
+        """
+        return RepresentationCfg(
+            int_bit_width = cfg["representation"]["int_bit_width"],
+            fractional_bit_width = cfg["representation"]["fractional_bit_width"]
+        )
+
+    def _init_simulation(
+            self,
+            cfg: dict[str, Any]
+    ) -> SimulationCfg:
+        """
+        Constructs and validates the numerical simulation timing configuration.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+
+        Returns:
+            SimulationCfg: Validated discrete step size and total duration settings.
+        """
+        return SimulationCfg(
+            simulation_step = cfg["simulation"]["simulation_step"],
+            total_simulation_time = cfg["simulation"]["total_simulation_time"]
+        )
+
+    def _init_ambient(
+            self,
+            cfg: dict[str, Any],
+            quantize_float_partial: partial[int]
+    ) -> AmbientCfg:
+        """
+        Constructs, quantizes, and validates the ambient environmental conditions.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+            quantize_float_partial (partial[int]): Pre-configured fixed-point quantization helper.
+
+        Returns:
+            AmbientCfg: Validated continuous and quantized ambient pressure/temperature values.
+        """
+        AMBIENT_PRESSURE: float = cfg["ambient"]["ambient_pressure"]
+        AMBIENT_PRESSURE_QUANTIZED: int = quantize_float_partial(AMBIENT_PRESSURE)
+        AMBIENT_TEMPERATURE: float = cfg["ambient"]["ambient_temperature"]
+        AMBIENT_TEMPERATURE_QUANTIZED: int = quantize_float_partial(AMBIENT_TEMPERATURE)
+
+        return AmbientCfg(
+            ambient_pressure = AMBIENT_PRESSURE,
+            ambient_pressure_quantized = AMBIENT_PRESSURE_QUANTIZED,
+            ambient_temperature = AMBIENT_TEMPERATURE,
+            ambient_temperature_quantized = AMBIENT_TEMPERATURE_QUANTIZED
+        )
+
+    def _init_inertia(
+            self,
+            cfg: dict[str, Any],
+            simulation_step: float,
+            quantize_float_partial: partial[int]
+    ) -> InertiaCfg:
+        """
+        Constructs, pre-calculates, and validates physical inertia time constants.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+            simulation_step (float): Discrete Euler integration step size (dt) in seconds [s].
+            quantize_float_partial (partial[int]): Pre-configured fixed-point quantization helper.
+
+        Returns:
+            InertiaCfg: Validated time constants, pre-scaled (dt / tau) factors, and settling band.
+        """
+        ROTOR_INERTIAL_TIME_CONST: float = cfg["inertia"]["rotor_inertial_time_const"]
+        PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST_QUANTIZED: int = quantize_float_partial(simulation_step / ROTOR_INERTIAL_TIME_CONST)
+        PRESSURE_VOLUME_TIME_CONST: float = cfg["inertia"]["pressure_volume_time_const"]
+        PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST_QUANTIZED: int = quantize_float_partial(simulation_step / PRESSURE_VOLUME_TIME_CONST)
+        THERMAL_TIME_CONST: float = cfg["inertia"]["thermal_time_const"]
+        PRE_CALCULATED_THERMAL_TIME_CONST_QUANTIZED: int = quantize_float_partial(simulation_step / THERMAL_TIME_CONST)
+
+        return InertiaCfg(
+            rotor_inertial_time_const = ROTOR_INERTIAL_TIME_CONST,
+            pre_calculated_rotor_inertial_time_const_quantized = PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST_QUANTIZED,
+            pressure_volume_time_const = PRESSURE_VOLUME_TIME_CONST,
+            pre_calculated_pressure_volume_time_const_quantized = PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST_QUANTIZED,
+            thermal_time_const = THERMAL_TIME_CONST,
+            pre_calculated_thermal_time_const_quantized = PRE_CALCULATED_THERMAL_TIME_CONST_QUANTIZED,
+            settling_band = cfg["inertia"]["settling_band"]
+        )
+
+    def _init_gain(
+            self,
+            cfg: dict[str, Any],
+            quantize_float_partial: partial[int]
+    ) -> GainCfg:
+        """
+        Constructs, quantizes, and validates thermodynamic transfer gain coefficients.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+            quantize_float_partial (partial[int]): Pre-configured fixed-point quantization helper.
+
+        Returns:
+            GainCfg: Validated continuous and quantized engine gain parameters.
+        """
+        SPEED_GAIN_COEFF: float = cfg["gain"]["speed_gain_coeff"]
+        SPEED_GAIN_COEFF_QUANTIZED: int = quantize_float_partial(SPEED_GAIN_COEFF)
+        COMPRESSOR_PRESSURE_GAIN: float = cfg["gain"]["compressor_pressure_gain"]
+        COMPRESSOR_PRESSURE_GAIN_QUANTIZED: int = quantize_float_partial(COMPRESSOR_PRESSURE_GAIN)
+        COMBUSTION_HEAT_GAIN: float = cfg["gain"]["combustion_heat_gain"]
+        COMBUSTION_HEAT_GAIN_QUANTIZED: int = quantize_float_partial(COMBUSTION_HEAT_GAIN)
+        MASS_OVERFLOW_COOLING_GAIN: float = cfg["gain"]["mass_overflow_cooling_gain"]
+        MASS_OVERFLOW_COOLING_GAIN_QUANTIZED: int = quantize_float_partial(MASS_OVERFLOW_COOLING_GAIN)
+        COMBUSTION_BASE_TEMPERATURE: float = cfg["gain"]["combustion_base_temperature"]
+        COMBUSTION_BASE_TEMPERATURE_QUANTIZED: int = quantize_float_partial(COMBUSTION_BASE_TEMPERATURE)
+
+        return GainCfg(
+            speed_gain_coeff = SPEED_GAIN_COEFF,
+            speed_gain_coeff_quantized = SPEED_GAIN_COEFF_QUANTIZED,
+            compressor_pressure_gain = COMPRESSOR_PRESSURE_GAIN,
+            compressor_pressure_gain_quantized = COMPRESSOR_PRESSURE_GAIN_QUANTIZED,
+            combustion_heat_gain = COMBUSTION_HEAT_GAIN,
+            combustion_heat_gain_quantized = COMBUSTION_HEAT_GAIN_QUANTIZED,
+            mass_overflow_cooling_gain = MASS_OVERFLOW_COOLING_GAIN,
+            mass_overflow_cooling_gain_quantized = MASS_OVERFLOW_COOLING_GAIN_QUANTIZED,
+            combustion_base_temperature = COMBUSTION_BASE_TEMPERATURE,
+            combustion_base_temperature_quantized = COMBUSTION_BASE_TEMPERATURE_QUANTIZED
+        )
+
+    def _init_limit(
+            self,
+            cfg: dict[str, Any],
+            quantize_float_partial: partial[int]
+    ) -> LimitCfg:
+        """
+        Constructs, quantizes, and validates safety-critical operational trip thresholds.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+            quantize_float_partial (partial[int]): Pre-configured fixed-point quantization helper.
+
+        Returns:
+            LimitCfg: Validated continuous and quantized overspeed and over-temperature limits.
+        """
+        MAX_ROTATIONAL_SPEED: float = cfg["limit"]["max_rotational_speed"]
+        MAX_ROTATIONAL_SPEED_QUANTIZED: int = quantize_float_partial(MAX_ROTATIONAL_SPEED)
+        MAX_EXHAUST_GAS_TEMPERATURE: float = cfg["limit"]["max_exhaust_gas_temperature"]
+        MAX_EXHAUST_GAS_TEMPERATURE_QUANTIZED: int = quantize_float_partial(MAX_EXHAUST_GAS_TEMPERATURE)
+
+        return LimitCfg(
+            max_rotational_speed = MAX_ROTATIONAL_SPEED,
+            max_rotational_speed_quantized = MAX_ROTATIONAL_SPEED_QUANTIZED,
+            max_exhaust_gas_temperature = MAX_EXHAUST_GAS_TEMPERATURE,
+            max_exhaust_gas_temperature_quantized = MAX_EXHAUST_GAS_TEMPERATURE_QUANTIZED
+        )
+
+    def _init_synthesis(
+            self,
+            cfg: dict[str, Any]
+    ) -> SynthesisCfg:
+        """
+        Constructs and validates Vivado Out-of-Context synthesis timing constraints.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+
+        Returns:
+            SynthesisCfg: Validated target clock period and frequency sweep bounds.
+        """
+        return SynthesisCfg(
+            synth_target_period = cfg["synthesis"]["synth_target_period"],
+            sweep_low_period = cfg["synthesis"]["sweep_low_period"],
+            sweep_high_period = cfg["synthesis"]["sweep_high_period"]
+        )
+
+    def _init_register(
+            self,
+            cfg: dict[str, Any]
+    ) -> RegisterCfg:
+        """
+        Constructs and validates the AXI4-Lite memory-mapped CSR address offsets.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+
+        Returns:
+            RegisterCfg: Validated 4-byte aligned register address map.
+        """
+        return RegisterCfg(
+            addr_control = cfg["register"]["addr_control"],
+            addr_status = cfg["register"]["addr_status"],
+            addr_fuel_flow_cmd = cfg["register"]["addr_fuel_flow_cmd"],
+            addr_speed = cfg["register"]["addr_speed"],
+            addr_pressure = cfg["register"]["addr_pressure"],
+            addr_temperature = cfg["register"]["addr_temperature"],
+            addr_fault_injection = cfg["register"]["addr_fault_injection"]
+        )
+
+    def _init_tb_engine(
+            self,
+            cfg: dict[str, Any]
+    ) -> TbEngineCfg:
+        """
+        Constructs and validates Cocotb engine Hardware-in-the-Loop testbench parameters.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+
+        Returns:
+            TbEngineCfg: Validated engine test durations, timeouts, and bus delay cycles.
+        """
+        return TbEngineCfg(
+            smoke_test_duration = cfg["tb_engine"]["smoke_test_duration"],
+            compressor_stall_test_duration = cfg["tb_engine"]["compressor_stall_test_duration"],
+            max_thermal_threshold_cross_duration = cfg["tb_engine"]["max_thermal_threshold_cross_duration"],
+            axi_decoupled_delay_cycles = cfg["tb_engine"]["axi_decoupled_delay_cycles"]
+        )
+
+    def _init_calibration(
+            self,
+            cfg: dict[str, Any]
+    ) -> CalibrationCfg:
+        """
+        Constructs and validates offline empirical system identification hyperparameters.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+
+        Returns:
+            CalibrationCfg: Validated aerodynamic cooling-to-heat ratio configuration.
+        """
+        return CalibrationCfg(
+            cooling_ratio = cfg["calibration"]["cooling_ratio"]
+        )
+
+    def _init_memory(
+            self,
+            cfg: dict[str, Any]
+    ) -> MemoryCfg:
+        """
+        Constructs and validates the System-on-Chip Block RAM configuration.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+
+        Returns:
+            MemoryCfg: Validated memory capacity and initialization hex image path.
+        """
+        return MemoryCfg(
+            mem_size_bytes = cfg["memory"]["mem_size_bytes"],
+            mem_init_hex_file_name = cfg["memory"]["mem_init_hex_file_name"]
+        )
+
+    def _init_controller(
+            self,
+            cfg: dict[str, Any],
+            quantize_float_partial: partial[int]
+    ) -> ControllerCfg:
+        """
+        Constructs, quantizes, and validates the FADEC PI speed governor parameters.
+
+        Args:
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
+            quantize_float_partial (partial[int]): Pre-configured fixed-point quantization helper.
+
+        Returns:
+            ControllerCfg: Validated continuous and quantized PI gains, limits, and setpoint.
+        """
+        PROPORTIONAL_GAIN: float = cfg["controller"]["proportional_gain"]
+        PROPORTIONAL_GAIN_QUANTIZED: int = quantize_float_partial(PROPORTIONAL_GAIN)
+        INTEGRAL_GAIN: float = cfg["controller"]["integral_gain"]
+        INTEGRAL_GAIN_QUANTIZED: int = quantize_float_partial(INTEGRAL_GAIN)
+        MIN_FUEL_FLOW: float = cfg["controller"]["min_fuel_flow"]
+        MIN_FUEL_FLOW_QUANTIZED: int = quantize_float_partial(MIN_FUEL_FLOW)
+        MAX_FUEL_FLOW: float = cfg["controller"]["max_fuel_flow"]
+        MAX_FUEL_FLOW_QUANTIZED: int = quantize_float_partial(MAX_FUEL_FLOW)
+        TARGET_SPEED: float = cfg["controller"]["target_speed"]
+        TARGET_SPEED_QUANTIZED: int = quantize_float_partial(TARGET_SPEED)
+
+        return ControllerCfg(
+            proportional_gain = PROPORTIONAL_GAIN,
+            proportional_gain_quantized = PROPORTIONAL_GAIN_QUANTIZED,
+            integral_gain = INTEGRAL_GAIN,
+            integral_gain_quantized = INTEGRAL_GAIN_QUANTIZED,
+            min_fuel_flow = MIN_FUEL_FLOW,
+            min_fuel_flow_quantized = MIN_FUEL_FLOW_QUANTIZED,
+            max_fuel_flow = MAX_FUEL_FLOW,
+            max_fuel_flow_quantized = MAX_FUEL_FLOW_QUANTIZED,
+            target_speed = TARGET_SPEED,
+            target_speed_quantized = TARGET_SPEED_QUANTIZED,
+            control_step = cfg["controller"]["control_step"],
+        )
+
+    def _init_tb_soc(
+            self,
+            cfg: dict[str, Any]
+    ) -> TbSocCfg:
+        """
+        Loads, validates, and transforms config.toml into a validated SystemCfg instance.
+
+        Args:
+            cfg_file_path (Path): Filesystem path to the root config.toml file.
 
         Raises:
             tomllib.TOMLDecodeError: If config.toml contains invalid TOML syntax.
             ValueError: If unmapped keys or invalid physical parameter ranges are detected.
 
         Returns:
-            SystemConfig: Fully populated, strongly typed central configuration object.
+            SystemCfg: Fully populated, strongly typed central configuration object.
         """
+        return TbSocCfg(
+            smoke_test_fuel_flow = cfg["tb_soc"]["smoke_test_fuel_flow"]
+        )
 
+    def load_cfg (
+            self,
+            cfg_file_path: Path
+    ) -> SystemCfg:
         # ------- Config File Read and Validation. -------
         #? 'rb': Accepts the text streams as a binary file.
         # Reads the file.
@@ -773,19 +1181,6 @@ class CfgLoader:
         SIMULATION_STEP: float = cfg["simulation"]["simulation_step"]
 
         # ------- Dataclass Initializations. -------
-        # -> Representation.
-        representation_cfg = RepresentationConfig(
-            int_bit_width = cfg["representation"]["int_bit_width"],
-            fractional_bit_width = cfg["representation"]["fractional_bit_width"]
-        )
-
-        # -> Simulation.
-        simulation_cfg = SimulationConfig(
-            simulation_step = cfg["simulation"]["simulation_step"],
-            total_simulation_time = cfg["simulation"]["total_simulation_time"]
-        )
-
-        # -> Ambient.
         # Pre-binds common keyword arguments.
         quantize_float_partial = partial(
             quantize_float,
@@ -793,132 +1188,37 @@ class CfgLoader:
             fractional_bit_width = FRACTIONAL_BIT_WIDTH,
             signed = True
         )
-        AMBIENT_PRESSURE: float = cfg["ambient"]["ambient_pressure"]
-        AMBIENT_PRESSURE_QUANTIZED: int = quantize_float_partial(AMBIENT_PRESSURE)
-        AMBIENT_TEMPERATURE: float = cfg["ambient"]["ambient_temperature"]
-        AMBIENT_TEMPERATURE_QUANTIZED: int = quantize_float_partial(AMBIENT_TEMPERATURE)
 
-        ambient_cfg = AmbientConfig(
-            ambient_pressure = AMBIENT_PRESSURE,
-            ambient_pressure_quantized = AMBIENT_PRESSURE_QUANTIZED,
-            ambient_temperature = AMBIENT_TEMPERATURE,
-            ambient_temperature_quantized = AMBIENT_TEMPERATURE_QUANTIZED
-        )
-
-        # -> Inertia.
-        ROTOR_INERTIAL_TIME_CONST: float = cfg["inertia"]["rotor_inertial_time_const"]
-        PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST_QUANTIZED: int = quantize_float_partial(SIMULATION_STEP / ROTOR_INERTIAL_TIME_CONST)
-        PRESSURE_VOLUME_TIME_CONST: float = cfg["inertia"]["pressure_volume_time_const"]
-        PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST_QUANTIZED: int = quantize_float_partial(SIMULATION_STEP / PRESSURE_VOLUME_TIME_CONST)
-        THERMAL_TIME_CONST: float = cfg["inertia"]["thermal_time_const"]
-        PRE_CALCULATED_THERMAL_TIME_CONST_QUANTIZED: int = quantize_float_partial(SIMULATION_STEP / THERMAL_TIME_CONST)
-
-        inertia_cfg = InertiaConfig(
-            rotor_inertial_time_const = ROTOR_INERTIAL_TIME_CONST,
-            pre_calculated_rotor_inertial_time_const_quantized = PRE_CALCULATED_ROTOR_INERTIAL_TIME_CONST_QUANTIZED,
-            pressure_volume_time_const = PRESSURE_VOLUME_TIME_CONST,
-            pre_calculated_pressure_volume_time_const_quantized = PRE_CALCULATED_PRESSURE_VOLUME_TIME_CONST_QUANTIZED,
-            thermal_time_const = THERMAL_TIME_CONST,
-            pre_calculated_thermal_time_const_quantized = PRE_CALCULATED_THERMAL_TIME_CONST_QUANTIZED,
-            settling_band = cfg["inertia"]["settling_band"]
-        )
-
-        # -> Gain.
-        SPEED_GAIN_COEFF: float = cfg["gain"]["speed_gain_coeff"]
-        SPEED_GAIN_COEFF_QUANTIZED: int = quantize_float_partial(SPEED_GAIN_COEFF)
-        COMPRESSOR_PRESSURE_GAIN: float = cfg["gain"]["compressor_pressure_gain"]
-        COMPRESSOR_PRESSURE_GAIN_QUANTIZED: int = quantize_float_partial(COMPRESSOR_PRESSURE_GAIN)
-        COMBUSTION_HEAT_GAIN: float = cfg["gain"]["combustion_heat_gain"]
-        COMBUSTION_HEAT_GAIN_QUANTIZED: int = quantize_float_partial(COMBUSTION_HEAT_GAIN)
-        MASS_OVERFLOW_COOLING_GAIN: float = cfg["gain"]["mass_overflow_cooling_gain"]
-        MASS_OVERFLOW_COOLING_GAIN_QUANTIZED: int = quantize_float_partial(MASS_OVERFLOW_COOLING_GAIN)
-        COMBUSTION_BASE_TEMPERATURE: float = cfg["gain"]["combustion_base_temperature"]
-        COMBUSTION_BASE_TEMPERATURE_QUANTIZED: int = quantize_float_partial(COMBUSTION_BASE_TEMPERATURE)
-
-        gain_cfg = GainConfig(
-            speed_gain_coeff = SPEED_GAIN_COEFF,
-            speed_gain_coeff_quantized = SPEED_GAIN_COEFF_QUANTIZED,
-            compressor_pressure_gain = COMPRESSOR_PRESSURE_GAIN,
-            compressor_pressure_gain_quantized = COMPRESSOR_PRESSURE_GAIN_QUANTIZED,
-            combustion_heat_gain = COMBUSTION_HEAT_GAIN,
-            combustion_heat_gain_quantized = COMBUSTION_HEAT_GAIN_QUANTIZED,
-            mass_overflow_cooling_gain = MASS_OVERFLOW_COOLING_GAIN,
-            mass_overflow_cooling_gain_quantized = MASS_OVERFLOW_COOLING_GAIN_QUANTIZED,
-            combustion_base_temperature = COMBUSTION_BASE_TEMPERATURE,
-            combustion_base_temperature_quantized = COMBUSTION_BASE_TEMPERATURE_QUANTIZED
-        )
-
-        # -> Limit.
-        MAX_ROTATIONAL_SPEED: float = cfg["limit"]["max_rotational_speed"]
-        MAX_ROTATIONAL_SPEED_QUANTIZED: int = quantize_float_partial(MAX_ROTATIONAL_SPEED)
-        max_exhaust_gas_temperature: float = cfg["limit"]["max_exhaust_gas_temperature"]
-        max_exhaust_gas_temperature_QUANTIZED: int = quantize_float_partial(max_exhaust_gas_temperature)
-
-        limit_cfg = LimitConfig(
-            max_rotational_speed = MAX_ROTATIONAL_SPEED,
-            max_rotational_speed_quantized = MAX_ROTATIONAL_SPEED_QUANTIZED,
-            max_exhaust_gas_temperature = max_exhaust_gas_temperature,
-            max_exhaust_gas_temperature_quantized = max_exhaust_gas_temperature_QUANTIZED
-        )
-
-        # -> Synthesis.
-        synthesis_cfg = SynthesisConfig(
-            synth_target_period = cfg["synthesis"]["synth_target_period"],
-            sweep_low_period = cfg["synthesis"]["sweep_low_period"],
-            sweep_high_period = cfg["synthesis"]["sweep_high_period"]
-        )
-        # -> Register.
-        register_cfg = RegisterConfig(
-            addr_control = cfg["register"]["addr_control"],
-            addr_status = cfg["register"]["addr_status"],
-            addr_fuel_flow_cmd = cfg["register"]["addr_fuel_flow_cmd"],
-            addr_speed = cfg["register"]["addr_speed"],
-            addr_pressure = cfg["register"]["addr_pressure"],
-            addr_temperature = cfg["register"]["addr_temperature"],
-            addr_fault_injection = cfg["register"]["addr_fault_injection"]
-        )
-
-        # -> Testbench.
-        testbench_cfg = TestbenchConfig(
-            smoke_test_duration = cfg["testbench"]["smoke_test_duration"],
-            compressor_stall_test_duration = cfg["testbench"]["compressor_stall_test_duration"],
-            max_thermal_threshold_cross_duration = cfg["testbench"]["max_thermal_threshold_cross_duration"],
-            axi_decoupled_delay_cycles = cfg["testbench"]["axi_decoupled_delay_cycles"],
-            smoke_test_fuel_flow = cfg["testbench"]["smoke_test_fuel_flow"]
-        )
-
-        # -> Calibration.
-        calibration_cfg = CalibrationConfig(
-            cooling_ratio = cfg["calibration"]["cooling_ratio"]
-        )
-
-        # -> Memory.
-        memory_cfg = MemoryConfig(
-            mem_size_bytes = cfg["memory"]["mem_size_bytes"],
-            mem_init_hex_file_name = cfg["memory"]["mem_init_hex_file_name"]
-        )
-
-        # -> System.
         cfg_dataclasses: dict[str, Any] = {
-            "representation": representation_cfg,
-
-            "simulation": simulation_cfg,
-
-            "ambient": ambient_cfg,
-            "inertia": inertia_cfg,
-            "gain": gain_cfg,
-            "limit": limit_cfg,
-
-            "synthesis": synthesis_cfg,
-            "register": register_cfg,
-
-            "calibration": calibration_cfg,
-
-            "memory": memory_cfg,
-
-            "testbench": testbench_cfg
+            "representation": self._init_representation(cfg = cfg),
+            "simulation": self._init_simulation(cfg = cfg),
+            "ambient": self._init_ambient(
+                cfg = cfg,
+                quantize_float_partial = quantize_float_partial
+            ),
+            "inertia": self._init_inertia(
+                cfg = cfg,
+                simulation_step = SIMULATION_STEP,
+                quantize_float_partial = quantize_float_partial
+            ),
+            "gain": self._init_gain(
+                cfg = cfg,
+                quantize_float_partial = quantize_float_partial
+            ),
+            "limit": self._init_limit(
+                cfg = cfg,
+                quantize_float_partial = quantize_float_partial
+            ),
+            "synthesis": self._init_synthesis(cfg = cfg),
+            "register": self._init_register(cfg = cfg),
+            "tb_engine": self._init_tb_engine(cfg = cfg),
+            "tb_soc": self._init_tb_soc(cfg = cfg),
+            "calibration": self._init_calibration(cfg = cfg),
+            "memory": self._init_memory(cfg = cfg),
+            "controller": self._init_controller(
+                cfg = cfg,
+                quantize_float_partial = quantize_float_partial
+            )
         }
 
-        system_cfg = SystemCfg(**cfg_dataclasses)
-
-        return system_cfg
+        return SystemCfg(**cfg_dataclasses)
