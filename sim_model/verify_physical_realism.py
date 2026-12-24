@@ -50,7 +50,7 @@ class CfgPhysicalRealismVerifier:
             mapping spool rotation to mass-airflow cooling [raw $Q16.16$ LSBs].
         combustion_base_temperature_quantized (int): Pre-quantized active combustion baseline offset
             ($T_{\text{comb\\_base}}$) [raw $Q16.16$ LSBs].
-        sr30_benchmarck_file_path (Path): Filesystem path where simulated equilibrium
+        physical_realism_test_results_file_path (Path): Filesystem path where simulated equilibrium
             operating line telemetry is exported.
     """
     sr30_benchmark_file_path: Path
@@ -64,7 +64,7 @@ class CfgPhysicalRealismVerifier:
     mass_overflow_cooling_gain_quantized: int
     combustion_base_temperature_quantized: int
 
-    sr30_benchmarck_file_path: Path
+    physical_realism_test_results_file_path: Path
 
 #* ======= Physical Realism Verifier Class =======
 class PhysicalRealismVerifier:
@@ -124,7 +124,7 @@ class PhysicalRealismVerifier:
 
         return fuel_flow_history, initial_conditions
 
-    def _initialize_output_histories( 
+    def _initialize_output_histories(
             self,
             total_points: int
     ) -> tuple[NDArray[int64], NDArray[int64], NDArray[int64]]:
@@ -193,7 +193,7 @@ class PhysicalRealismVerifier:
 
         # Exports the dataframe as a csv file.
         df.to_csv(
-            self._cfg.sr30_benchmarck_file_path,
+            self._cfg.physical_realism_test_results_file_path,
             index = False
         )
 
