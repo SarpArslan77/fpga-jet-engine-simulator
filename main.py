@@ -26,11 +26,12 @@ from pandas import DataFrame
 # ------- Customs. -------
 from scripts.evaluation.calculate_metrics import CalculatedMetrics, MetricsCalculator
 from scripts.evaluation.calibrate_gains import CalibratedGains, CfgGainsCalibrator, GainsCalibrator
-from scripts.utils.cfg_loader import CfgLoader, SystemCfg
 from scripts.toolchains.build_firmware import CfgFirmwareBuilder, FirmwareBuilder
-from scripts.utils.generate_verilog_header_file import generate_verilog_header_file
 from scripts.toolchains.locate_executables import CfgExecutableLocater, ExecutableLocater
 from scripts.toolchains.run_synthesis import CfgSynthesisRunner, SynthesisRunner
+from scripts.utils.cfg_loader import CfgLoader, SystemCfg
+from scripts.utils.generate_header_file import generate_header_file
+from scripts.utils.quantize import quantize_float
 from sim_model.aircraft_engine_simulator_fixed_point import (
     AircraftEngineSimulatorFixedPoint,
     CfgAircraftEngineSimulatorFixedPoint,
@@ -61,8 +62,12 @@ if __name__ == "__main__":
     SYNTH_DIR_PATH: Path = BUILD_DIR_PATH / "synth"
 
     DATA_DIR_PATH: Path = MAIN_DIR_PATH / "data"
-    SOFTWARE_RESULTS_FILE_PATH: Path = DATA_DIR_PATH / "software_results.csv"
-    SR30_BENCHMARK_FILE_PATH: Path = DATA_DIR_PATH / "sr30_benchmark.csv"
+    INPUT_DIR_PATH: Path = DATA_DIR_PATH / "input"
+    SR30_BENCHMARK_FILE_PATH: Path = INPUT_DIR_PATH / "sr30_benchmark.csv"
+    OUTPUT_DIR_PATH: Path = DATA_DIR_PATH / "output"
+    PHYSICAL_REALISM_TEST_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "physical_realism_test_results.csv"
+    SOC_SMOKE_TEST_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "soc_smoke_test_results.csv"
+    SOFTWARE_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "software_results.csv"
 
     FIRMWARE_DIR_PATH: Path = MAIN_DIR_PATH / "firmware"
     ASM_DIR_PATH: Path = FIRMWARE_DIR_PATH / "asm"
@@ -218,12 +223,23 @@ if __name__ == "__main__":
             "total_simulation_time": cfg.simulation.total_simulation_time,
             "fractional_bit_width": cfg.representation.fractional_bit_width,
             "max_exhaust_gas_temperature": cfg.limit.max_exhaust_gas_temperature,
-            "smoke_test_duration": cfg.testbench.smoke_test_duration,
-            "compressor_stall_test_duration": cfg.testbench.compressor_stall_test_duration,
-            "max_thermal_threshold_cross_duration": cfg.testbench.max_thermal_threshold_cross_duration,
-            "axi_decoupled_delay_cycles": cfg.testbench.axi_decoupled_delay_cycles        },
+            "smoke_test_duration": cfg.tb_engine.smoke_test_duration,
+            "compressor_stall_test_duration": cfg.tb_engine.compressor_stall_test_duration,
+            "max_thermal_threshold_cross_duration": cfg.tb_engine.max_thermal_threshold_cross_duration,
+            "axi_decoupled_delay_cycles": cfg.tb_engine.axi_decoupled_delay_cycles
+        },
         "test_soc": {
-            "smoke_test_fuel_flow": cfg.testbench.smoke_test_fuel_flow
+            "simulation_step": cfg.simulation.simulation_step,
+            "smoke_test_fuel_flow": cfg.tb_soc.smoke_test_fuel_flow,
+            "target_speed": cfg.controller.target_speed_quantized,
+            "target_fuel_flow": quantize_float(
+                val = (cfg.controller.target_speed / cfg.gain.speed_gain_coeff),
+                int_bit_width = cfg.representation.int_bit_width,
+                fractional_bit_width = cfg.representation.fractional_bit_width,
+                signed = True
+            ),
+            "max_fuel_flow": cfg.controller.max_fuel_flow,
+            "soc_smoke_test_results_file_path_str": str(SOC_SMOKE_TEST_RESULTS_FILE_PATH)
         }
     }
 
@@ -252,7 +268,7 @@ if __name__ == "__main__":
         ) from err
 
     # Synthesizable Parameter Dictionaries.
-    ENGINE_MATH_PARAMETERS: dict[str, int] = {
+    ENGINE_MATH_PARAMS: dict[str, int] = {
         "INT_BIT_WIDTH": cfg.representation.int_bit_width,
         "FRACTIONAL_BIT_WIDTH": cfg.representation.fractional_bit_width,
         "AMBIENT_PRESSURE": cfg.ambient.ambient_pressure_quantized,
@@ -269,40 +285,60 @@ if __name__ == "__main__":
         "MAX_EXHAUST_GAS_TEMPERATURE": cfg.limit.max_exhaust_gas_temperature_quantized,
     }
 
-    ENGINE_TOP_MODULE_PARAMETERS: dict[str, int] = {
-        **ENGINE_MATH_PARAMETERS,
+    ENGINE_TOP_MODULE_PARAMS: dict[str, int] = {
+        **ENGINE_MATH_PARAMS,
         "SYSTEM_CLK_FREQ": 100_000_000,
         "TARGET_CLK_FREQ": 1_000,
     }
 
-    SOC_TOP_MODULE_PARAMETERS: dict[str, int | str] = {
-        **ENGINE_TOP_MODULE_PARAMETERS,
+    SOC_TOP_MODULE_PARAMS: dict[str, int | str] = {
+        **ENGINE_TOP_MODULE_PARAMS,
         "MEM_SIZE_BYTES": cfg.memory.mem_size_bytes,
         "MEM_INIT_HEX_FILE": str(MEM_INIT_HEX_FILE_PATH)
     }
 
-    ENGINE_COCOTB_PARAMETERS: dict[str, int] = {
-        **ENGINE_MATH_PARAMETERS,
+    ENGINE_COCOTB_PARAMS: dict[str, int] = {
+        **ENGINE_MATH_PARAMS,
         "SYSTEM_CLK_FREQ": 25,
         "TARGET_CLK_FREQ": 1,
     }
 
-    SOC_COCOTB_PARAMETERS: dict[str, int] = {
-        **ENGINE_COCOTB_PARAMETERS,
+    SOC_COCOTB_PARAMS: dict[str, int] = {
+        **ENGINE_COCOTB_PARAMS,
         "MEM_SIZE_BYTES": cfg.memory.mem_size_bytes
     }
 
-    # Generates Verilog Parameter Include Headers.
-    generate_verilog_header_file(
+    cycles_per_engine_tick = int(ENGINE_COCOTB_PARAMS["SYSTEM_CLK_FREQ"] / ENGINE_COCOTB_PARAMS["TARGET_CLK_FREQ"])
+    tick_per_control_step = int(cfg.controller.control_step / cfg.simulation.simulation_step)
+    FIRMWARE_PARAMS: dict[str, int] = {
+        "FRACTIONAL_BIT_WIDTH": cfg.representation.fractional_bit_width,
+        "PROPORTIONAL_GAIN": cfg.controller.proportional_gain_quantized,
+        "INTEGRAL_GAIN": cfg.controller.integral_gain_quantized,
+        "MIN_FUEL_FLOW": cfg.controller.min_fuel_flow_quantized,
+        "MAX_FUEL_FLOW": cfg.controller.max_fuel_flow_quantized,
+        "TARGET_SPEED": cfg.controller.target_speed_quantized,
+        "WAIT_DURATION_CYCLES": (cycles_per_engine_tick * tick_per_control_step)
+    }
+
+    # Generates Verilog & C Parameter Include Headers.
+    generate_header_file(
         file_name = "engine_top_module_params.vh",
-        params = ENGINE_TOP_MODULE_PARAMETERS,
-        verilog_header_file_dir_path = ENGINE_DIR_PATH,
+        language = "verilog",
+        params = ENGINE_TOP_MODULE_PARAMS,
+        header_file_dir_path = ENGINE_DIR_PATH,
+    )
+    generate_header_file(
+        file_name = "soc_top_module_params.vh",
+        language = "verilog",
+        params = SOC_TOP_MODULE_PARAMS,
+        header_file_dir_path = SOC_DIR_PATH
     )
 
-    generate_verilog_header_file(
-        file_name = "soc_top_module_params.vh",
-        params = SOC_TOP_MODULE_PARAMETERS,
-        verilog_header_file_dir_path = SOC_DIR_PATH
+    generate_header_file(
+        file_name = "firmware_params.h",
+        language = "c",
+        params = FIRMWARE_PARAMS,
+        header_file_dir_path = C_DIR_PATH
     )
 
 
@@ -563,6 +599,7 @@ if __name__ == "__main__":
         engine_failure_text_color = "darkred",
         engine_failure_text_fontsize = 9,
         engine_failure_text_fontweight = "bold",
+        plots_output_dir_path = OUTPUT_DIR_PATH
     )
     graph_visualizer = GraphVisualizer(cfg_graph_visualizer = cfg_graph_visualizer)
 
@@ -586,7 +623,7 @@ if __name__ == "__main__":
         combustion_heat_gain_quantized = cfg.gain.combustion_heat_gain_quantized,
         mass_overflow_cooling_gain_quantized = cfg.gain.mass_overflow_cooling_gain_quantized,
         combustion_base_temperature_quantized = cfg.gain.combustion_base_temperature_quantized,
-        sr30_benchmarck_file_path = DATA_DIR_PATH / "physical_realism_test_data.csv",
+        physical_realism_test_results_file_path = PHYSICAL_REALISM_TEST_RESULTS_FILE_PATH,
     )
     physical_realism_verifier = PhysicalRealismVerifier(
         cfg_physical_realism_verifier = cfg_physical_realism_verifier,
@@ -606,7 +643,8 @@ if __name__ == "__main__":
     cfg_firmware_builder = CfgFirmwareBuilder(
         firmware_src_file_paths = [
             ASM_DIR_PATH / "crt0.s",
-            C_DIR_PATH / "main.c"
+            C_DIR_PATH / "main.c",
+            C_DIR_PATH / "controller.c"
         ],
         build_firmware_dir_path = BUILD_FIRMWARE_DIR_PATH,
         include_dir_paths = [C_DIR_PATH],
@@ -716,7 +754,7 @@ if __name__ == "__main__":
         )
 
     # Renders comparative verification waveforms.
-    graph_visualizer.run_visualization(
+    graph_visualizer.run_engine_visualization(
         histories_floating = (
             fuel_flow_history_floating,
             speed_history_floating,
@@ -729,8 +767,8 @@ if __name__ == "__main__":
             pressure_history_fixed_point_scaled,
             temperature_history_fixed_point_scaled,
         ),
-        time_history=time_history,
-        show_plots=False,
+        time_history = time_history,
+        show_plots = False
     )
 
     #* -------------------------------------------------------------------------
@@ -804,7 +842,7 @@ if __name__ == "__main__":
         sources = ENGINE_SRC_FILE_PATHS,
         hdl_toplevel = ENGINE_TOP_MODULE_FILE_NAME,
         includes = [ENGINE_DIR_PATH],
-        parameters = ENGINE_COCOTB_PARAMETERS,
+        parameters = ENGINE_COCOTB_PARAMS,
         always = True,
         build_dir = SIM_ENGINE_DIR_PATH
     )
@@ -822,7 +860,7 @@ if __name__ == "__main__":
         sources = SOC_SRC_FILE_PATHS,
         hdl_toplevel = SOC_TOP_MODULE_FILE_NAME,
         includes = [ENGINE_DIR_PATH, SOC_DIR_PATH],
-        parameters = SOC_COCOTB_PARAMETERS,
+        parameters = SOC_COCOTB_PARAMS,
         always = True,
         build_dir = SIM_SOC_DIR_PATH
     )
@@ -831,6 +869,15 @@ if __name__ == "__main__":
         test_module = "test_soc",
         test_dir = TB_DIR_PATH,
         testcase = args.test
+    )
+
+    # Visualizes the SoC testbench results.
+    graph_visualizer.run_soc_visualization(
+        soc_results_csv_file_path = SOC_SMOKE_TEST_RESULTS_FILE_PATH,
+        simulation_step = cfg.simulation.simulation_step,
+        fractional_bit_width = cfg.representation.fractional_bit_width,
+        target_speed = cfg.controller.target_speed,
+        show_plots = False
     )
 
     #* -------------------------------------------------------------------------
