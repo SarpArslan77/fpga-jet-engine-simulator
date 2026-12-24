@@ -3,6 +3,7 @@
 
 #* ======= Libraries =======
 # ------- Natives. -------
+import math
 import tomllib
 
 from dataclasses import dataclass
@@ -12,6 +13,37 @@ from typing import Any
 
 # ------- Custom. -------
 from scripts.utils.quantize import quantize_float
+
+#* ======= Helper Functions =======
+def _validate_int(
+        val: Any,
+        name: str
+) -> None:
+    """
+    Enforces that a value is a strict integer.
+    """
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise TypeError(
+            f"Field '{name}' must be a strict integer, got {type(val).__name__} ({val!r})"
+        )
+
+def _validate_finite_num(
+        val: Any,
+        name: str
+) -> None:
+    """
+    Enforces that a value is a finite numerical float.
+    """
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise TypeError(
+            f"Field '{name}' must be a numeric float, got {type(val).__name__} ({val!r})"
+        )
+
+    val_float = float(val)
+    if not math.isfinite(val_float):
+        raise ValueError(
+            f"Field '{name}' must be a finite number, got {val_float}"
+        )
 
 #* ======= Data Class Initializations =======
 @dataclass(frozen = True, slots = True)
@@ -31,30 +63,16 @@ class RepresentationCfg:
     fractional_bit_width: int
 
     def __post_init__(self) -> None:
-        """
-        Validates bit-width allocations and total word length constraints.
+        _validate_int(self.int_bit_width, "int_bit_width")
+        _validate_int(self.fractional_bit_width, "fractional_bit_width")
 
-        Raises:
-            ValueError: If int_bit_width or fractional_bit_width is non-positive,
-                or if the total bit width does not equal 32 bits.
-
-        Returns:
-            None
-        """
         if self.int_bit_width <= 0:
-            raise ValueError(
-                f"int_bit_width must be positive, got {self.int_bit_width}"
-            )
-
+            raise ValueError(f"int_bit_width must be positive, got {self.int_bit_width}")
         if self.fractional_bit_width <= 0:
+            raise ValueError(f"fractional_bit_width must be positive, got {self.fractional_bit_width}")
+        if (self.int_bit_width + self.fractional_bit_width) != 32:
             raise ValueError(
-                f"fractional_bit_width must be positive, got {self.fractional_bit_width}"
-            )
-
-        total_width = self.int_bit_width + self.fractional_bit_width
-        if total_width != 32:
-            raise ValueError(
-                f"Total word length must equal 32 bits for AXI4-Lite CSR, got {total_width}"
+                f"Total word length must equal 32 bits for AXI4-Lite CSR, got {self.int_bit_width + self.fractional_bit_width}"
             )
 
 @dataclass(frozen = True, slots = True)
@@ -73,21 +91,11 @@ class SimulationCfg:
     total_simulation_time: float
 
     def __post_init__(self) -> None:
-        """
-        Validates numerical simulation time-step and total duration constraints.
+        _validate_finite_num(self.simulation_step, "simulation_step")
+        _validate_finite_num(self.total_simulation_time, "total_simulation_time")
 
-        Raises:
-            ValueError: If simulation_step is non-positive or if total_simulation_time
-                is less than or equal to simulation_step.
-
-        Returns:
-            None
-        """
         if self.simulation_step <= 0.0:
-            raise ValueError(
-                f"simulation_step (dt) must be strictly positive, got {self.simulation_step}"
-            )
-
+            raise ValueError(f"simulation_step (dt) must be strictly positive, got {self.simulation_step}")
         if self.total_simulation_time <= self.simulation_step:
             raise ValueError(
                 f"total_simulation_time ({self.total_simulation_time}) must be greater than step size ({self.simulation_step})"
@@ -113,25 +121,15 @@ class AmbientCfg:
     ambient_temperature_quantized: int
 
     def __post_init__(self) -> None:
-        """
-        Validates physical plausibility of environmental atmospheric values.
+        _validate_finite_num(self.ambient_pressure, "ambient_pressure")
+        _validate_int(self.ambient_pressure_quantized, "ambient_pressure_quantized")
+        _validate_finite_num(self.ambient_temperature, "ambient_temperature")
+        _validate_int(self.ambient_temperature_quantized, "ambient_temperature_quantized")
 
-        Raises:
-            ValueError: If ambient_pressure is non-positive or if ambient_temperature
-                is at or below absolute zero (-273.15 °C).
-
-        Returns:
-            None
-        """
         if self.ambient_pressure <= 0.0:
-            raise ValueError(
-                f"ambient_pressure must be physically positive, got {self.ambient_pressure} kPa"
-            )
-
+            raise ValueError(f"ambient_pressure must be physically positive, got {self.ambient_pressure} kPa")
         if self.ambient_temperature <= -273.15:
-            raise ValueError(
-                f"ambient_temperature must be above absolute zero (-273.15 °C), got {self.ambient_temperature} °C"
-            )
+            raise ValueError(f"ambient_temperature must be above absolute zero (-273.15 °C), got {self.ambient_temperature} °C")
 
 @dataclass(frozen = True, slots = True)
 class InertiaCfg:
@@ -163,36 +161,25 @@ class InertiaCfg:
     settling_band: float
 
     def __post_init__(self) -> None:
-        """
-        Validates that physical time constants are positive and settling band is bounded.
+        for name, val in [
+            ("rotor_inertial_time_const", self.rotor_inertial_time_const),
+            ("pressure_volume_time_const", self.pressure_volume_time_const),
+            ("thermal_time_const", self.thermal_time_const),
+        ]:
+            _validate_finite_num(val, name)
+            if val <= 0.0:
+                raise ValueError(f"{name} must be > 0.0, got {val}")
 
-        Raises:
-            ValueError: If rotor_inertial_time_const, pressure_volume_time_const,
-                or thermal_time_const is non-positive, or if settling_band is not
-                strictly between 0.0 and 1.0.
+        for name, val in [
+            ("pre_calculated_rotor_inertial_time_const_quantized", self.pre_calculated_rotor_inertial_time_const_quantized),
+            ("pre_calculated_pressure_volume_time_const_quantized", self.pre_calculated_pressure_volume_time_const_quantized),
+            ("pre_calculated_thermal_time_const_quantized", self.pre_calculated_thermal_time_const_quantized),
+        ]:
+            _validate_int(val, name)
 
-        Returns:
-            None
-        """
-        if self.rotor_inertial_time_const <= 0.0:
-            raise ValueError(
-                f"rotor_inertial_time_const (tau_N) must be > 0.0, got {self.rotor_inertial_time_const}"
-            )
-
-        if self.pressure_volume_time_const <= 0.0:
-            raise ValueError(
-                f"pressure_volume_time_const (tau_P) must be > 0.0, got {self.pressure_volume_time_const}"
-            )
-
-        if self.thermal_time_const <= 0.0:
-            raise ValueError(
-                f"thermal_time_const (tau_T) must be > 0.0, got {self.thermal_time_const}"
-            )
-
+        _validate_finite_num(self.settling_band, "settling_band")
         if not (0.0 < self.settling_band < 1.0):
-            raise ValueError(
-                f"settling_band must be strictly between 0.0 and 1.0, got {self.settling_band}"
-            )
+            raise ValueError(f"settling_band must be strictly between 0.0 and 1.0, got {self.settling_band}")
 
 @dataclass(frozen = True, slots = True)
 class GainCfg:
@@ -231,39 +218,25 @@ class GainCfg:
     combustion_base_temperature_quantized: int
 
     def __post_init__(self) -> None:
-        """
-        Validates that all physical thermodynamic gain coefficients and offsets are strictly positive.
+        for name, val in [
+            ("speed_gain_coeff", self.speed_gain_coeff),
+            ("compressor_pressure_gain", self.compressor_pressure_gain),
+            ("combustion_heat_gain", self.combustion_heat_gain),
+            ("mass_overflow_cooling_gain", self.mass_overflow_cooling_gain),
+            ("combustion_base_temperature", self.combustion_base_temperature),
+        ]:
+            _validate_finite_num(val, name)
+            if val <= 0.0:
+                raise ValueError(f"{name} must be > 0.0, got {val}")
 
-        Raises:
-            ValueError: If any gain coefficient or the combustion base temperature is non-positive.
-
-        Returns:
-            None
-        """
-        if self.speed_gain_coeff <= 0.0:
-            raise ValueError(
-                f"speed_gain_coeff must be > 0.0, got {self.speed_gain_coeff}"
-            )
-
-        if self.compressor_pressure_gain <= 0.0:
-            raise ValueError(
-                f"compressor_pressure_gain must be > 0.0, got {self.compressor_pressure_gain}"
-            )
-
-        if self.combustion_heat_gain <= 0.0:
-            raise ValueError(
-                f"combustion_heat_gain must be > 0.0, got {self.combustion_heat_gain}"
-            )
-
-        if self.mass_overflow_cooling_gain <= 0.0:
-            raise ValueError(
-                f"mass_overflow_cooling_gain must be > 0.0, got {self.mass_overflow_cooling_gain}"
-            )
-
-        if self.combustion_base_temperature <= 0.0:
-            raise ValueError(
-                f"combustion_base_temperature must be > 0.0, got {self.combustion_base_temperature} °C"
-            )
+        for name, val in [
+            ("speed_gain_coeff_quantized", self.speed_gain_coeff_quantized),
+            ("compressor_pressure_gain_quantized", self.compressor_pressure_gain_quantized),
+            ("combustion_heat_gain_quantized", self.combustion_heat_gain_quantized),
+            ("mass_overflow_cooling_gain_quantized", self.mass_overflow_cooling_gain_quantized),
+            ("combustion_base_temperature_quantized", self.combustion_base_temperature_quantized),
+        ]:
+            _validate_int(val, name)
 
 @dataclass(frozen = True, slots = True)
 class LimitCfg:
@@ -286,24 +259,16 @@ class LimitCfg:
     max_exhaust_gas_temperature_quantized: int
 
     def __post_init__(self) -> None:
-        """
-        Validates that structural and thermal safety thresholds are strictly positive.
+        for name, val in [
+            ("max_rotational_speed", self.max_rotational_speed),
+            ("max_exhaust_gas_temperature", self.max_exhaust_gas_temperature),
+        ]:
+            _validate_finite_num(val, name)
+            if val <= 0.0:
+                raise ValueError(f"{name} must be > 0.0, got {val}")
 
-        Raises:
-            ValueError: If max_rotational_speed or max_exhaust_gas_temperature is non-positive.
-
-        Returns:
-            None
-        """
-        if self.max_rotational_speed <= 0.0:
-            raise ValueError(
-                f"max_rotational_speed must be > 0.0, got {self.max_rotational_speed}"
-            )
-
-        if self.max_exhaust_gas_temperature <= 0.0:
-            raise ValueError(
-                f"max_exhaust_gas_temperature must be > 0.0, got {self.max_exhaust_gas_temperature}"
-            )
+        _validate_int(self.max_rotational_speed_quantized, "max_rotational_speed_quantized")
+        _validate_int(self.max_exhaust_gas_temperature_quantized, "max_exhaust_gas_temperature_quantized")
 
 @dataclass(frozen = True, slots = True)
 class SynthesisCfg:
@@ -323,25 +288,14 @@ class SynthesisCfg:
     sweep_high_period: float
 
     def __post_init__(self) -> None:
-        """
-        Validates synthesis timing constraint boundaries and sweep interval consistency.
-
-        Raises:
-            ValueError: If any target or sweep period is non-positive, or if
-                sweep_high_period is less than or equal to sweep_low_period.
-
-        Returns:
-            None
-        """
-        if self.synth_target_period <= 0.0:
-            raise ValueError(
-                f"synth_target_period must be > 0.0 ns, got {self.synth_target_period}"
-            )
-
-        if self.sweep_low_period <= 0.0:
-            raise ValueError(
-                f"sweep_low_period must be > 0.0 ns, got {self.sweep_low_period}"
-            )
+        for name, val in [
+            ("synth_target_period", self.synth_target_period),
+            ("sweep_low_period", self.sweep_low_period),
+            ("sweep_high_period", self.sweep_high_period),
+        ]:
+            _validate_finite_num(val, name)
+            if val <= 0.0:
+                raise ValueError(f"{name} must be > 0.0 ns, got {val}")
 
         if self.sweep_high_period <= self.sweep_low_period:
             raise ValueError(
@@ -374,16 +328,6 @@ class RegisterCfg:
     addr_fault_injection: int
 
     def __post_init__(self) -> None:
-        """
-        Validates 32-bit (4-byte) alignment and uniqueness across the AXI4-Lite register map.
-
-        Raises:
-            ValueError: If any register offset is negative, not aligned to a 4-byte boundary,
-                or if duplicate address assignments are detected.
-
-        Returns:
-            None
-        """
         addresses: list[tuple[str, int]] = [
             ("addr_control", self.addr_control),
             ("addr_status", self.addr_status),
@@ -391,22 +335,16 @@ class RegisterCfg:
             ("addr_speed", self.addr_speed),
             ("addr_pressure", self.addr_pressure),
             ("addr_temperature", self.addr_temperature),
-            ("addr_fault_injection", self.addr_fault_injection)
+            ("addr_fault_injection", self.addr_fault_injection),
         ]
-
-        # Enforces 32-bit (4-byte) boundary alignment.
         for name, addr in addresses:
+            _validate_int(addr, name)
             if addr < 0 or (addr % 4 != 0):
-                raise ValueError(
-                    f"Register {name} address (0x{addr:02X}) must be a positive 4-byte aligned offset"
-                )
+                raise ValueError(f"Register {name} address (0x{addr:02X}) must be a positive 4-byte aligned offset")
 
-        # Enforces address uniqueness across CSR map.
         addr_values = [addr for _, addr in addresses]
         if len(addr_values) != len(set(addr_values)):
-            raise ValueError(
-                "Duplicate register addresses detected in RegisterCfg!"
-            )
+            raise ValueError("Duplicate register addresses detected in RegisterCfg!")
 
 @dataclass(frozen = True, slots = True)
 class TbEngineCfg:
@@ -430,35 +368,18 @@ class TbEngineCfg:
     axi_decoupled_delay_cycles: int
 
     def __post_init__(self) -> None:
-        """
-        Validates that all engine testbench execution durations and cycle delays are strictly positive.
+        for name, val in [
+            ("smoke_test_duration", self.smoke_test_duration),
+            ("compressor_stall_test_duration", self.compressor_stall_test_duration),
+            ("max_thermal_threshold_cross_duration", self.max_thermal_threshold_cross_duration),
+        ]:
+            _validate_finite_num(val, name)
+            if val <= 0.0:
+                raise ValueError(f"{name} must be positive, got {val}")
 
-        Raises:
-            ValueError: If smoke_test_duration, compressor_stall_test_duration,
-                max_thermal_threshold_cross_duration, or axi_decoupled_delay_cycles is non-positive.
-
-        Returns:
-            None
-        """
-        if self.smoke_test_duration <= 0.0:
-            raise ValueError(
-                f"smoke_test_duration must be positive, got {self.smoke_test_duration}"
-            )
-
-        if self.compressor_stall_test_duration <= 0.0:
-            raise ValueError(
-                f"compressor_stall_test_duration must be positive, got {self.compressor_stall_test_duration}"
-            )
-
-        if self.max_thermal_threshold_cross_duration <= 0.0:
-            raise ValueError(
-                f"max_thermal_threshold_cross_duration must be positive, got {self.max_thermal_threshold_cross_duration}"
-            )
-
+        _validate_int(self.axi_decoupled_delay_cycles, "axi_decoupled_delay_cycles")
         if self.axi_decoupled_delay_cycles <= 0:
-            raise ValueError(
-                f"axi_decoupled_delay_cycles must be positive, got {self.axi_decoupled_delay_cycles}"
-            )
+            raise ValueError(f"axi_decoupled_delay_cycles must be positive, got {self.axi_decoupled_delay_cycles}")
 
 @dataclass(frozen = True, slots = True)
 class CalibrationCfg:
@@ -475,19 +396,9 @@ class CalibrationCfg:
     cooling_ratio: float
 
     def __post_init__(self) -> None:
-        """
-        Validates that the cooling ratio is bounded within a physically valid range.
-
-        Raises:
-            ValueError: If cooling_ratio is not strictly between 0.0 and 1.0.
-
-        Returns:
-            None
-        """
+        _validate_finite_num(self.cooling_ratio, "cooling_ratio")
         if not (0.0 < self.cooling_ratio < 1.0):
-            raise ValueError(
-                f"cooling_ratio must be strictly between 0.0 and 1.0, got {self.cooling_ratio}"
-            )
+            raise ValueError(f"cooling_ratio must be strictly between 0.0 and 1.0, got {self.cooling_ratio}")
 
 @dataclass(frozen = True, slots = True)
 class MemoryCfg:
@@ -507,41 +418,22 @@ class MemoryCfg:
     mem_init_hex_file_name: str
 
     def __post_init__(self) -> None:
-        """
-        Validates hardware memory sizing alignment and firmware image path formatting.
-
-        Raises:
-            ValueError: If mem_size_bytes is non-positive, not 4-byte aligned, not a
-                power of two, or if mem_init_hex_file_name is malformed.
-
-        Returns:
-            None
-        """
+        _validate_int(self.mem_size_bytes, "mem_size_bytes")
         if self.mem_size_bytes <= 0:
-            raise ValueError(
-                f"mem_size_bytes must be strictly positive, got {self.mem_size_bytes}"
-            )
-
+            raise ValueError(f"mem_size_bytes must be strictly positive, got {self.mem_size_bytes}")
         if self.mem_size_bytes % 4 != 0:
-            raise ValueError(
-                f"mem_size_bytes ({self.mem_size_bytes}) must be 4-byte (32-bit word) aligned"
-            )
-
+            raise ValueError(f"mem_size_bytes ({self.mem_size_bytes}) must be 4-byte aligned")
         if (self.mem_size_bytes & (self.mem_size_bytes - 1)) != 0:
-            raise ValueError(
-                f"mem_size_bytes ({self.mem_size_bytes}) must be a power of two for hardware addressing"
-            )
+            raise ValueError(f"mem_size_bytes ({self.mem_size_bytes}) must be a power of two")
 
+        if not isinstance(self.mem_init_hex_file_name, str):
+            raise TypeError(f"mem_init_hex_file_name must be a string, got {type(self.mem_init_hex_file_name).__name__}")
         if self.mem_init_hex_file_name != "":
-            if not self.mem_init_hex_file_name.strip() or (self.mem_init_hex_file_name != self.mem_init_hex_file_name.strip()):
-                raise ValueError(
-                    f"mem_init_hex_file_name must not be whitespace or contain leading/trailing spaces, got '{self.mem_init_hex_file_name}'"
-                )
-
+            stripped = self.mem_init_hex_file_name.strip()
+            if not stripped or (self.mem_init_hex_file_name != stripped):
+                raise ValueError(f"mem_init_hex_file_name must not have leading/trailing spaces, got '{self.mem_init_hex_file_name}'")
             if not self.mem_init_hex_file_name.endswith((".mem", ".hex")):
-                raise ValueError(
-                    f"mem_init_hex_file_name must have a '.mem' or '.hex' extension, got '{self.mem_init_hex_file_name}'"
-                )
+                raise ValueError(f"mem_init_hex_file_name must have a '.mem' or '.hex' extension, got '{self.mem_init_hex_file_name}'")
 
 @dataclass(frozen = True, slots = True)
 class ControllerCfg:
@@ -583,30 +475,37 @@ class ControllerCfg:
     control_step: float
 
     def __post_init__(self) -> None:
+        for name, val in [
+            ("proportional_gain", self.proportional_gain),
+            ("integral_gain", self.integral_gain),
+            ("min_fuel_flow", self.min_fuel_flow),
+            ("max_fuel_flow", self.max_fuel_flow),
+            ("target_speed", self.target_speed),
+            ("control_step", self.control_step),
+        ]:
+            _validate_finite_num(val, name)
+
+        for name, val in [
+            ("proportional_gain_quantized", self.proportional_gain_quantized),
+            ("integral_gain_quantized", self.integral_gain_quantized),
+            ("min_fuel_flow_quantized", self.min_fuel_flow_quantized),
+            ("max_fuel_flow_quantized", self.max_fuel_flow_quantized),
+            ("target_speed_quantized", self.target_speed_quantized),
+        ]:
+            _validate_int(val, name)
+
         if self.proportional_gain < 0.0:
-            raise ValueError(
-                f"Proportional gain must be non-negative, got {self.proportional_gain}"
-            )
+            raise ValueError(f"Proportional gain must be non-negative, got {self.proportional_gain}")
         if self.integral_gain < 0.0:
-            raise ValueError(
-                f"Integral gain must be non-negative, got {self.integral_gain}"
-            )
+            raise ValueError(f"Integral gain must be non-negative, got {self.integral_gain}")
         if self.min_fuel_flow < 0.0:
-            raise ValueError(
-                f"Minimum fuel flow must be non-negative, got {self.min_fuel_flow}"
-            )
+            raise ValueError(f"Minimum fuel flow must be non-negative, got {self.min_fuel_flow}")
         if self.max_fuel_flow <= self.min_fuel_flow:
-            raise ValueError(
-                f"Maximum fuel flow ({self.max_fuel_flow}) must exceed minimum fuel flow ({self.min_fuel_flow})"
-            )
+            raise ValueError(f"Maximum fuel flow ({self.max_fuel_flow}) must exceed minimum ({self.min_fuel_flow})")
         if self.target_speed < 0.0:
-            raise ValueError(
-                f"Target speed must be non-negative, got {self.target_speed}"
-            )
+            raise ValueError(f"Target speed must be non-negative, got {self.target_speed}")
         if self.control_step <= 0.0:
-            raise ValueError(
-                f"Control step must be positive, got {self.control_step}"
-            )
+            raise ValueError(f"Control step must be positive, got {self.control_step}")
 
 @dataclass(frozen = True, slots = True)
 class TbSocCfg:
@@ -622,19 +521,9 @@ class TbSocCfg:
     smoke_test_fuel_flow: float
 
     def __post_init__(self) -> None:
-        """
-        Validates SoC testbench fuel flow bounds.
-
-        Raises:
-            ValueError: If smoke_test_fuel_flow is non-positive.
-
-        Returns:
-            None
-        """
+        _validate_finite_num(self.smoke_test_fuel_flow, "smoke_test_fuel_flow")
         if self.smoke_test_fuel_flow <= 0.0:
-            raise ValueError(
-                f"smoke_test_fuel_flow must be positive, got {self.smoke_test_fuel_flow}"
-            )
+            raise ValueError(f"smoke_test_fuel_flow must be positive, got {self.smoke_test_fuel_flow}")
 
 @dataclass(frozen = True, slots = True)
 class SystemCfg:
@@ -674,24 +563,36 @@ class SystemCfg:
     controller: ControllerCfg
 
     def __post_init__(self) -> None:
-        """
-        Validates cross-subsystem dependencies and physical consistency rules.
-
-        Raises:
-            ValueError: If the maximum compressor temperature limit does not strictly
-                exceed the ambient environmental temperature.
-
-        Returns:
-            None
-        """
-        # Cross-validation: Safety limit must exceed ambient condition.
-        if (
-            self.limit.max_exhaust_gas_temperature
-            <= self.ambient.ambient_temperature
-        ):
+        # 1. Thermal ceiling vs ambient
+        if self.limit.max_exhaust_gas_temperature <= self.ambient.ambient_temperature:
             raise ValueError(
                 f"max_exhaust_gas_temperature ({self.limit.max_exhaust_gas_temperature} °C) "
                 f"must be strictly greater than ambient_temperature ({self.ambient.ambient_temperature} °C)"
+            )
+
+        # 2. Forward Euler stability: dt < min(tau)
+        min_tau: float = min(
+            self.inertia.rotor_inertial_time_const,
+            self.inertia.pressure_volume_time_const,
+            self.inertia.thermal_time_const,
+        )
+        if self.simulation.simulation_step >= min_tau:
+            raise ValueError(
+                f"Numerical instability: simulation_step ({self.simulation.simulation_step} s) "
+                f"must be strictly less than minimum dynamic time constant ({min_tau} s)"
+            )
+
+        # 3. Representable range guard: safety limits must fit in signed int_bit_width capacity
+        max_signed_int: int = (1 << (self.representation.int_bit_width - 1)) - 1
+        if self.limit.max_rotational_speed > max_signed_int:
+            raise ValueError(
+                f"max_rotational_speed ({self.limit.max_rotational_speed}) exceeds signed "
+                f"integer capacity ({max_signed_int}) for int_bit_width={self.representation.int_bit_width}"
+            )
+        if self.limit.max_exhaust_gas_temperature > max_signed_int:
+            raise ValueError(
+                f"max_exhaust_gas_temperature ({self.limit.max_exhaust_gas_temperature}) exceeds signed "
+                f"integer capacity ({max_signed_int}) for int_bit_width={self.representation.int_bit_width}"
             )
 
 #* ======= Config Loader Class =======
@@ -713,9 +614,9 @@ class CfgLoader:
         pass
 
     def _validate_config_keys(
-                self,
-                config: dict[str, Any]
-        ) -> None:
+            self,
+            config: dict[str, Any]
+    ) -> None:
             """
             Validates config.toml against predefined schemas to detect unmapped or extraneous keys.
 
