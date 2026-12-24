@@ -4,11 +4,13 @@
 #* ======= Libraries =======
 # ------- Native. -------
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 # ------- Externals. -------
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
@@ -16,6 +18,7 @@ from matplotlib.lines import Line2D
 from matplotlib.widgets import CheckButtons
 from numpy import float64, int64
 from numpy.typing import NDArray
+from pandas import DataFrame
 
 # Defines custom types.
 LegendLocType = Literal[
@@ -80,6 +83,7 @@ class CfgGraphVisualizer:
         engine_failure_text_color (str): Color of the failure annotation label.
         engine_failure_text_fontsize (int): Font size for the failure annotation label.
         engine_failure_text_fontweight (str): Font weight for the failure annotation label.
+        plots_output_dir_path (Path): Output path for the created plots.
     """
     # ------- Plot Attributes. -------
     # Fuel Flow and Speed (Floating).
@@ -144,6 +148,9 @@ class CfgGraphVisualizer:
     engine_failure_text_color: str
     engine_failure_text_fontsize: int
     engine_failure_text_fontweight: str
+
+    # ------- Path. -------
+    plots_output_dir_path: Path
 
 #* ======= Graph Visualizer =======
 histories_type = tuple[NDArray[float64 | int64], NDArray[float64 | int64], NDArray[float64 | int64], NDArray[float64 | int64]]
@@ -377,7 +384,7 @@ class GraphVisualizer:
 
         return checkbox
 
-    def run_visualization(
+    def run_engine_visualization(
             self,
             histories_floating: histories_type,
             histories_fixed_point_scaled: histories_type,
@@ -626,5 +633,121 @@ class GraphVisualizer:
                 axes = axes
             )
 
+        # ------- Saves & Displays Figures. -------
+        self._cfg.plots_output_dir_path.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+        figures_to_save: list[tuple[Figure, str]] = [
+            (fuel_flow_and_speed_fig, "engine_fuel_flow_and_speed.png"),
+            (pressure_fig, "engine_compressor_pressure.png"),
+            (temperature_fig, "engine_exhaust_gas_temperature.png"),
+        ]
+        for fig, file_name in figures_to_save:
+            fig.savefig(
+                fname = self._cfg.plots_output_dir_path / file_name,
+                dpi = 300,
+                bbox_inches = "tight"
+            )
+
         if show_plots:
             plt.show()
+        else:
+            plt.close("all")
+
+    def run_soc_visualization(
+                self,
+                soc_results_csv_file_path: Path,
+                simulation_step: float,
+                fractional_bit_width: int,
+                target_speed: float,
+                show_plots: bool
+        ) -> None:
+            """
+            Plots the closed-loop RISC-V SoC FADEC response from exported simulation telemetry.
+
+            Loads quantized Q16.16 fuel flow and rotational speed traces from the SoC Cocotb
+            CSV output, scales them back into physical engineering units, and renders a
+            comparative step-response waveform with the target speed setpoint marker.
+
+            Args:
+                soc_results_csv_file_path (Path): Filesystem path to the exported SoC telemetry CSV.
+                simulation_step (float): Discrete hardware solver interval (dt) in seconds [s].
+                fractional_bit_width (int): Fixed-point fractional bit shift width used for unscaling.
+                target_speed (float): Closed-loop rotational speed setpoint [%].
+                show_plots (bool): Flag indicating whether to invoke plt.show() to display the figure.
+
+            Returns:
+                None
+            """
+            # Loads and unscales quantized Q16.16 telemetry back to physical engineering units.
+            df: DataFrame = pd.read_csv(soc_results_csv_file_path)
+            scale_factor: int = 1 << fractional_bit_width
+
+            fuel_flow_history: NDArray[float64] = df["fuel_flow"].to_numpy(dtype = float64) / scale_factor
+            speed_history: NDArray[float64] = df["speed"].to_numpy(dtype = float64) / scale_factor
+            time_history: NDArray[float64] = np.arange(len(df), dtype = float64) * simulation_step
+
+            # ------- Plots SoC Closed-Loop Telemetry. -------
+            soc_fig, soc_ax_obj = plt.subplots(1, 1)
+            soc_ax: Axes = soc_ax_obj
+
+            self._plot_data_history(
+                ax = soc_ax,
+                time_history = time_history,
+                data_history = fuel_flow_history,
+                data_label = "Commanded Fuel Flow (RISC-V FADEC)",
+                data_linestyle = self._cfg.fuel_flow_fixed_point_linestyle,
+                data_color = self._cfg.fuel_flow_fixed_point_color,
+                data_linewidth = self._cfg.fuel_flow_fixed_point_linewidth,
+                ax_title = "RISC-V SoC Closed-Loop FADEC Step Response",
+                ax_xlabel = "Time [s]",
+                ax_ylabel = "[kg/h] / [%]",
+                grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
+                grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
+                legend_loc = "lower right"
+            )
+
+            self._plot_data_history(
+                ax = soc_ax,
+                time_history = time_history,
+                data_history = speed_history,
+                data_label = "Rotational Speed (Engine RTL)",
+                data_linestyle = self._cfg.speed_fixed_point_linestyle,
+                data_color = self._cfg.speed_fixed_point_color,
+                data_linewidth = self._cfg.speed_fixed_point_linewidth,
+                ax_title = "RISC-V SoC Closed-Loop FADEC Step Response",
+                ax_xlabel = "Time [s]",
+                ax_ylabel = "[kg/h] / [%]",
+                grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
+                grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
+                legend_loc = "lower right"
+            )
+
+            # Draws horizontal target speed setpoint line.
+            soc_ax.axhline(
+                y = target_speed,
+                color = self._cfg.engine_failure_line_color,
+                linestyle = "--",
+                linewidth = 1.5,
+                label = f"Target Setpoint ({target_speed:.1f}%)"
+            )
+            soc_ax.legend(loc = "lower right")
+
+            soc_fig.tight_layout()
+
+            # ------- Saves & Displays Figure. -------
+            self._cfg.plots_output_dir_path.mkdir(
+                parents = True,
+                exist_ok = True
+            )
+            soc_fig.savefig(
+                fname = self._cfg.plots_output_dir_path / "soc_closed_loop_response.png",
+                dpi = 300,
+                bbox_inches = "tight"
+            )
+
+            if show_plots:
+                plt.show()
+            else:
+                plt.close(soc_fig)
