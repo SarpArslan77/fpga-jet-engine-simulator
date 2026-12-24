@@ -41,11 +41,13 @@ addr_pressure = 0x10
 addr_temperature = 0x14
 addr_fault_injection = 0x18
 
-[testbench]
+[tb_engine]
 smoke_test_duration = 5e-2 # [s].
 compressor_stall_test_duration = 5e-1 # [s].
 max_thermal_threshold_cross_duration = 3.0 # [s].
 axi_decoupled_delay_cycles = 3
+
+[tb_soc]
 smoke_test_fuel_flow = 50.0
 
 [calibration]
@@ -54,3 +56,11 @@ cooling_ratio = 0.40 #TODO scientifically find these value out.
 [memory]
 mem_size_bytes = 16384
 mem_init_hex_file_name = "build/firmware/boot_ram.mem"
+
+[controller]
+proportional_gain = 5.0 #TODO Derives these values experimentally from bode diagrams.
+integral_gain = 0.06
+min_fuel_flow = 0.0 # [kg/h].
+max_fuel_flow = 100.0 # [kg/h].
+target_speed = 80.0 # [%].
+control_step = 10e-3 # [s].
