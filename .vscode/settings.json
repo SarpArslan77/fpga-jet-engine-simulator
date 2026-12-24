@@ -17,5 +17,8 @@
     "*.ld": "tune",
     ".rules.verible_lint": "verilog",
     ".verilator_waivers.vlt": "verilog"
-  }
+  },
+  "material-icon-theme.folders.associations": {
+    "output": "export"
+}
 }
