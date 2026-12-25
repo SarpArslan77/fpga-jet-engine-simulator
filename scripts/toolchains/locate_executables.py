@@ -421,7 +421,7 @@ class ExecutableLocater:
             "================================================================================\n"
             "ERROR: Verilator ('verilator') executable could not be located.\n"
             "================================================================================\n"
-            "The static analysis runner requires 'verilator' to perform DO-254 semantic linting.\n\n"
+            "The static analysis runner requires 'verilator' to perform semantic linting.\n\n"
             "Searched Locations:\n"
             "  1. System 'PATH' environment variable.\n"
             "  2. 'VERILATOR_ROOT' environment variable.\n"

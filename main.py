@@ -404,7 +404,7 @@ if __name__ == "__main__":
             verible_status = "NOT FOUND"
             print(f"[{verible_status}] Verible not found locally (enforced via GitHub Action 'Verible').")
 
-        # -> Verilator DO-254 Semantic Lint.
+        # -> Verilator Semantic Lint.
         verilator_status: str
         verilator_executable_path: Path | None = None
         try:
@@ -415,7 +415,7 @@ if __name__ == "__main__":
                 os.environ["PATH"] = verilator_bin_dir + os.pathsep + os.environ.get("PATH", "")
         except FileNotFoundError:
             print()
-            print("[NOTE] Verilator not found locally (DO-254 linting will be enforced in CI).")
+            print("[NOTE] Verilator not found locally (Linting will be enforced in CI).")
 
         if verilator_executable_path is not None:
             rtl_include_flags: list[str] = [

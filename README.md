@@ -6,7 +6,7 @@
 ![Verilator Status](https://github.com/SarpArslan77/fpga-jet-engine-simulator/actions/workflows/verilator.yml/badge.svg)
 ![Mypy Status](https://github.com/SarpArslan77/fpga-jet-engine-simulator/actions/workflows/mypy.yml/badge.svg)
 
-This project implements a synthesizable, real-time mathematical model of a single-spool turbojet engine designed for **Hardware-in-the-Loop (HIL) emulation** (*Echtzeitsimulation*) on an FPGA. By solving thermodynamic and mechanical differential equations directly in hardware at discrete time steps ($dt = 1\text{ ms}$), the simulator acts as an exact digital twin to verify Engine Control Units (ECUs) without physical engine test cells.
+This project implements a synthesizable, real-time mathematical model of a single-spool turbojet engine designed for **Hardware-in-the-Loop (HIL) emulation** on an FPGA. By solving thermodynamic and mechanical differential equations directly in hardware at discrete time steps ($dt = 1\text{ ms}$), the simulator acts as a real-time fixed-point digital twin to verify Engine Control Units (ECUs) without physical engine test cells.
 
 The engine dynamics track key physical states (**Rotational Speed ($N$)**, **Compressor Outlet Pressure ($P$)**, and **Exhaust Gas Temperature ($EGT$)**), driven by the control input **Fuel Flow ($W_f$)**.
 
@@ -16,7 +16,7 @@ The engine dynamics track key physical states (**Rotational Speed ($N$)**, **Com
 
 * **Physics-Based Dynamics:** Solves the continuous-time nonlinear differential equations of the engine using first-order forward Euler integration ($dt = 1\text{ ms}$) with an active combustion flameholding baseline ($T_{\text{comb-base}}$).
 * **Empirical System Identification:** Calibrated against experimental SR-30 micro-turbojet testbed data via Ordinary Least Squares (OLS) regression (`make calibrate`).
-* **Fixed-Point Arithmetic (*Festkomma-Arithmetik*):** Custom $Q16.16$ bit-true implementation with zero hardware dividers; division operations are replaced with pre-scaled fractional constants to conserve DSP slices and maximize clock frequencies.
+* **Fixed-Point Arithmetic:** Custom $Q16.16$ bit-true implementation with zero hardware dividers; division operations are replaced with pre-scaled fractional constants to conserve DSP slices and maximize clock frequencies.
 * **Deterministic Safety Clamping & FSM:** Hardware saturation logic prevents two's-complement wrap-around overflow, while a 4-state supervisory FSM (`IDLE`, `RUNNING`, `EMERGENCY`, `SHUTDOWN`) enforces automated fuel cutoff upon overspeed ($N > 110\%$) or thermal runaway ($EGT > 720^\circ\text{C}$).
 * **Memory-Mapped Register Map (CSR):** A 32-bit AXI4-Lite bus interface provides control flags, real-time telemetry readout registers, and dedicated fault-injection triggers.
 * **Automated Verification Pipeline:** An end-to-end Python pipeline runs the floating-point reference $\rightarrow$ fixed-point quantization $\rightarrow$ hardware co-simulation (Cocotb/Icarus Verilog) $\rightarrow$ automated Vivado synthesis sweeping.
@@ -41,7 +41,7 @@ Detailed engineering specifications, mathematical derivations, and verification 
 | [**Hardware Architecture**](docs/hardware_architecture.md) | RTL datapath submodules, 2-cycle latency balancing, DSP48E1 retiming, overflow saturation clamps, and the 4-state supervisory FSM. |
 | [**Register Map (CSR)**](docs/register_map.md) | 32-bit AXI4-Lite memory map (`0x00`–`0x18`), bit-field definitions, byte-strobe policies, and hardware fault-injection triggers. |
 | [**Verification & Calibration**](docs/verification_and_calibration.md) | Empirical SR-30 OLS system identification, SQNR quantization analysis, Cocotb co-simulation, and Vivado STA frequency sweeps. |
-| [**Safety & Quality Standards**](docs/safety_standards.md) | NASA/JPL "Power of 10" compliance, DO-254 / ISO 26262 alignment, multi-tier static analysis (Ruff, Mypy, Verible, Verilator), and CI/CD gates. |
+| [**Code Quality & Verification**](docs/safety_standards.md) | Safety-inspired coding practices (bounded complesity, saturation clamping), multi-tier static analysis (Ruff, Mypy, Verible, Verilator), and CI/CD gates. |
 | [**References & Literature**](docs/references.md) | Academic papers, empirical SR-30 micro-turbojet datasets, and foundational propulsion literature. |
 
 ---
@@ -134,7 +134,7 @@ make sweep SWEEP_LOW_PERIOD=1.5 SWEEP_HIGH_PERIOD=8.0
 ├── .gitattributes                                # Cross-platform line ending normalization
 ├── .gitignore                                    # Transient build & cache exclusions
 ├── .pre-commit-config.yaml                       # Automated pipreqs dependency sync hook
-├── .ruff.toml                                    # Strict Ruff complexity & statement bounds (NASA/JPL)
+├── .ruff.toml                                    # Strict Ruff complexity & statement bounds
 ├── .rules.verible_lint                           # Verible Verilog lint rule configuration
 ├── config.toml                                   # Central Single Source of Truth (CSST) parameters
 ├── LICENSE                                       # Repository license

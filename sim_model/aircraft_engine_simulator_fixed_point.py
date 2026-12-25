@@ -292,7 +292,7 @@ class AircraftEngineSimulatorFixedPoint:
         """
         Pre-allocates simulation state history buffers and sets baseline initial conditions.
 
-        Adheres to NASA/JPL Rule 3 (pre-allocating fixed memory blocks prior to loop execution)
+        Adheres to pre-allocating fixed memory blocks prior to loop execution
         by reserving contiguous 64-bit integer NumPy arrays for fuel flow, rotational speed,
         compressor pressure, exhaust gas temperature, and emergency status flags.
 

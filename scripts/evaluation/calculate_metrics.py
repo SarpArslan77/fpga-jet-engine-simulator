@@ -43,7 +43,7 @@ class MetricsCalculator:
 
     Computes numerical fidelity metrics, residual error distributions, and
     quantization noise degradation across continuous 64-bit floating-point and
-    bit-true Q16.16 fixed-point simulation histories to validate DO-254
+    bit-true Q16.16 fixed-point simulation histories to validate
     algorithmic equivalence.
     """
     @staticmethod

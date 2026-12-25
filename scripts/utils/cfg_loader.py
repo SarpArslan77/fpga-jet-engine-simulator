@@ -637,7 +637,7 @@ class CfgLoader:
 
             Performs root-table and parameter-level key comparisons using set differences.
             Prevents silent omission of misspelled, deprecated, or unexpected parameters
-            in compliance with DO-254 / ISO 26262 safety-critical validation requirements.
+            in compliance with validation requirements.
 
             Args:
                 config (dict[str, Any]): Raw dictionary parsed directly from config.toml.

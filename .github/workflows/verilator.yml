@@ -45,7 +45,7 @@ jobs:
         if: steps.filter.outputs.rtl == 'true' || github.event_name == 'workflow_dispatch'
         run: verilator --version
 
-      - name: Lint RTL with strict DO-254 rules
+      - name: Lint RTL
         if: steps.filter.outputs.rtl == 'true' || github.event_name == 'workflow_dispatch'
         #? -Irtl/engine: Tells Verilator to look into directory for included files.
         run: |

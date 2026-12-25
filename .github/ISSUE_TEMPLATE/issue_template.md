@@ -7,7 +7,7 @@ assignees: "SarpArslan77"
 ---
 
 ## Description & Context
-<!-- Provide an engineering overview of the problem, architectural motivation, and the impact on the digital twin. Explain why this change is necessary within the safety-critical DO-254 / ISO 26262 engineering lifecycle. -->
+<!-- Provide an engineering overview of the problem, architectural motivation, and the impact on the digital twin. Explain why this change is necessary within the engineering lifecycle. -->
 
 
 ## Objectives

@@ -36,6 +36,6 @@ The simulator exposes a standard 32-bit **AXI4-Lite Slave** interface (`rtl/axi4
 Writing to `ADDR_FAULT_INJECTION` (`0x18`) allows an external ECU or testbench to inject deterministic physical and electrical faults:
 
 1. **Compressor Stall (`Bit 0 = 1`):**  
-   Zeroes out the mass-airflow cooling gain ($K_{\text{cool}} \rightarrow 0$) inside `aircraft_engine_simulator_top.v`. Under high fuel flow, this forces rapid thermal runaway until $EGT > 600^\circ\text{C}$, validating the supervisory FSM emergency trip.
+   Zeroes out the mass-airflow cooling gain ($K_{\text{cool}} \rightarrow 0$) inside `aircraft_engine_simulator_top.v`. Under high fuel flow, this forces rapid thermal runaway until $EGT > 720^\circ\text{C}$, validating the supervisory FSM emergency trip.
 2. **Sensor Corruption (`Bit 1 = 1`):**  
    Multiplexes `0xDEAD_BEEF` onto the `ADDR_SPEED`, `ADDR_PRESSURE`, and `ADDR_TEMPERATURE` readback paths in `axi4_lite.v` without altering internal physics, testing ECU fault-detection and plausibility checks.

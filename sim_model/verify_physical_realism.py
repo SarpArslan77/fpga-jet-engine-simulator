@@ -131,7 +131,7 @@ class PhysicalRealismVerifier:
         """
         Pre-allocates contiguous memory arrays for simulated equilibrium operating line capture.
 
-        Adheres to NASA/JPL Rule 3 (no dynamic heap allocation during execution) by sizing
+        Adheres to no dynamic heap allocation during execution by sizing
         output buffers prior to numerical solver loop execution.
 
         Args:
