@@ -487,7 +487,7 @@ class ExecutableLocater:
                 executable_relative_path = relative_path
             ),
             lambda: self._check_hardcoded_path(
-                hardcoded_path = self._cfg.hardcoded_verilator_path,
+                hardcoded_path = self._cfg.hardcoded_vivado_path,
                 executable_relative_path = relative_path
             )
         ]
@@ -498,8 +498,8 @@ class ExecutableLocater:
 
         # IF none of the paths are valid, than raises an error.
         fallback_info = (
-            f"'{self._cfg.hardcoded_verilator_path}'"
-            if self._cfg.hardcoded_verilator_path
+            f"'{self._cfg.hardcoded_vivado_path}'"
+            if self._cfg.hardcoded_vivado_path
             else "None provided"
         )
         raise FileNotFoundError(
