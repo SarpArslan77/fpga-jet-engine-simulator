@@ -25,7 +25,7 @@ from pandas import DataFrame
 
 # ------- Customs. -------
 from scripts.evaluation.calculate_metrics import CalculatedMetrics, MetricsCalculator
-from scripts.evaluation.calibrate_gains import CalibratedGains, CfgGainsCalibrator, GainsCalibrator
+from scripts.evaluation.calibrate import Calibrated, CfgCalibrator, Calibrator
 from scripts.toolchains.build_firmware import CfgFirmwareBuilder, FirmwareBuilder
 from scripts.toolchains.locate_executables import CfgExecutableLocater, ExecutableLocater
 from scripts.toolchains.run_synthesis import CfgSynthesisRunner, SynthesisRunner
@@ -65,6 +65,7 @@ if __name__ == "__main__":
     INPUT_DIR_PATH: Path = DATA_DIR_PATH / "input"
     SR30_BENCHMARK_FILE_PATH: Path = INPUT_DIR_PATH / "sr30_benchmark.csv"
     OUTPUT_DIR_PATH: Path = DATA_DIR_PATH / "output"
+    COOLING_RATIO_CALIBRATION_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "cooling_ratio_calibration_results.csv"
     PHYSICAL_REALISM_TEST_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "physical_realism_test_results.csv"
     SOC_SMOKE_TEST_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "soc_smoke_test_results.csv"
     SOFTWARE_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "software_results.csv"
@@ -230,6 +231,7 @@ if __name__ == "__main__":
         },
         "test_soc": {
             "simulation_step": cfg.simulation.simulation_step,
+            "settling_duration": cfg.tb_soc.settling_duration,
             "smoke_test_fuel_flow": cfg.tb_soc.smoke_test_fuel_flow,
             "target_speed": cfg.controller.target_speed_quantized,
             "target_fuel_flow": quantize_float(
@@ -631,13 +633,13 @@ if __name__ == "__main__":
     )
 
     # -> Gains Calibrator.
-    cfg_gains_calibrator = CfgGainsCalibrator(
+    cfg_gains_calibrator = CfgCalibrator(
         sr30_benchmark_file_path = SR30_BENCHMARK_FILE_PATH,
+        cooling_ratio_calibration_results_file_path = COOLING_RATIO_CALIBRATION_RESULTS_FILE_PATH,
         fractional_bit_width = cfg.representation.fractional_bit_width,
-        int_bit_width = cfg.representation.int_bit_width,
-        cooling_ratio = cfg.calibration.cooling_ratio
+        int_bit_width = cfg.representation.int_bit_width
     )
-    gains_calibrator = GainsCalibrator(cfg_gains_calibrator = cfg_gains_calibrator)
+    gains_calibrator = Calibrator(cfg_calibrator = cfg_gains_calibrator)
 
     # -> Firmware Builder.
     cfg_firmware_builder = CfgFirmwareBuilder(
@@ -665,7 +667,7 @@ if __name__ == "__main__":
         print()
         print("Running Empirical SR-30 System Identification (PLS Calibration)...")
 
-        calibrated_gains: CalibratedGains = gains_calibrator.run_calibration(
+        calibrated_gains: Calibrated = gains_calibrator.run_calibration(
             ambient_conditions = (
                 cfg.ambient.ambient_pressure,
                 cfg.ambient.ambient_temperature
@@ -673,7 +675,13 @@ if __name__ == "__main__":
         )
 
         # Prints the formatted summary report here.
-        GainsCalibrator.print_calibration_report(calibrated_gains = calibrated_gains)
+        Calibrator.print_calibration_report(calibrated_gains = calibrated_gains)
+
+        # Plots the graph.
+        graph_visualizer.run_cooling_ratio_visualization(
+            cooling_ratio_calibration_results_file_path = COOLING_RATIO_CALIBRATION_RESULTS_FILE_PATH,
+            show_plots = False
+        )
 
         sys.exit(0) # Calibration is an offline inspection task.
 
@@ -754,7 +762,7 @@ if __name__ == "__main__":
         )
 
     # Renders comparative verification waveforms.
-    graph_visualizer.run_engine_visualization(
+    graph_visualizer.run_engine_visualization( #TODO Change so that they dont use histories, but exports the dat as csv.
         histories_floating = (
             fuel_flow_history_floating,
             speed_history_floating,
@@ -873,7 +881,7 @@ if __name__ == "__main__":
 
     # Visualizes the SoC testbench results.
     graph_visualizer.run_soc_visualization(
-        soc_results_csv_file_path = SOC_SMOKE_TEST_RESULTS_FILE_PATH,
+        soc_smoke_test_results_file_path = SOC_SMOKE_TEST_RESULTS_FILE_PATH,
         simulation_step = cfg.simulation.simulation_step,
         fractional_bit_width = cfg.representation.fractional_bit_width,
         target_speed = cfg.controller.target_speed,
