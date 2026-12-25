@@ -49,7 +49,7 @@
 #   iv) K_cool = 6.0     -> round(6.0 * 65536)     = 393216 LSBs.
 # 6) Structural Safety Trip Thresholds:
 #   i) N_max = 110.0%    -> round(110.0 * 65536)   = 7208960 LSBs (Overspeed).
-#   ii) T_max = 1100.0 *C -> round(1100.0 * 65536) = 72089600 LSBs (Thermal Meltdown).
+#   ii) T_max = 1100.0 *C -> round(720.0 * 65536) = 47185920 LSBs (Thermal Meltdown).
 
 #* ======= Libraries =======
 # ------- Natives. -------

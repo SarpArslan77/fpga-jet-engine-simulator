@@ -3,7 +3,7 @@
 
 #* Program Logic:
 # 1) Establish a Base Address Pointer: Loads peripheral base 0x4000_0000 into t0.
-# 2) Command Engine Start (Ingition): Writes 0x0000_0001 to ADDR_CONTROL (0x00).
+# 2) Command Engine Start (Ignition): Writes 0x0000_0001 to ADDR_CONTROL (0x00).
 # 3) Command Fuel Flow: Writes 50 kg/h in Q16.16 to ADDR_FUEL_FLOW (0x08).
 # 4) Sample Telemetry: Reads live telemetries from addresses.
 # 5) Safe Dead-End Loop (Spinlock): Traps the CPU in an infinite loop.
@@ -20,7 +20,7 @@
 
 _start:
     #? lui <rd> <imm20> (Load Upper Immediate): Loads a 20-bit
-    #   unsigned immediatei nto bits [31:12] of destination register
+    #   unsigned immediate into bits [31:12] of destination register
     # and clears the lower 12 bits to zero.
     lui t0, 0x40000
 

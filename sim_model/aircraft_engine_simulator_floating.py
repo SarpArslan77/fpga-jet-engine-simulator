@@ -128,7 +128,18 @@ class AircraftEngineSimulatorFloating:
             k: float
     ) -> float:
         """
-        #TODO Update docstring.
+        Evaluates the scheduled mission fuel flow rate as a function of simulation time.
+
+        Implements a three-phase operational throttle mission profile:
+        - Ground Idle: 10.0 kg/h for t < 2.0 s.
+        - Throttle Slam (Take-off / Acceleration): 90.0 kg/h for 2.0 s <= t < 18.0 s.
+        - Throttle Chop (Deceleration / Recovery): 10.0 kg/h for t >= 18.0 s.
+
+        Args:
+            k (float): Current physical simulation time in seconds [s].
+
+        Returns:
+            float: Commanded fuel flow rate (W_f) in engineering units [kg/h].
         """
         if k < 2.0:
             return 10.0
