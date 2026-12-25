@@ -31,14 +31,16 @@ class CfgSocTester:
 
     Attributes:
         simulation_step (float): Discrete integration step size (dt) in seconds [s].
+        settling_duration (float): Duration takes for the telemetrics to settle.
         smoke_test_fuel_flow (float): Baseline fuel flow rate for open-loop smoke tests [kg/h].
-        target_speed_quantized (int): Closed-loop target rotational speed in raw Q16.16 LSBs.
-        target_fuel_flow_quantized (int): Expected steady-state fuel flow in raw Q16.16 LSBs.
+        target_speed (int): Closed-loop target rotational speed in raw Q16.16 LSBs.
+        target_fuel_flow (int): Expected steady-state fuel flow in raw Q16.16 LSBs.
         max_fuel_flow (float): Upper fuel flow saturation limit [kg/h].
         soc_smoke_test_results_file_path_str (str): Filesystem path for exporting logged SoC telemetry CSV.
     """
     # ------- Simulation. -------
     simulation_step: float
+    settling_duration: float
 
     # ------- Telemetrics. -------
     smoke_test_fuel_flow: float
@@ -121,13 +123,16 @@ class SocTester:
             num_cycles = 5
         )
 
+        # Computes the sample count.
+        num_samples = int(self._cfg.settling_duration / self._cfg.simulation_step)
+
         # Creates histories to save speed and fuel flow.
         speed_history: NDArray[int64] = np.empty(
-            5000, #TODO Calculate this dynamically from 5s and 1ms.
+            num_samples,
             int64
         )
         fuel_flow_history: NDArray[int64] = np.empty(
-            5000,
+            num_samples,
             int64
         )
 
@@ -139,7 +144,7 @@ class SocTester:
                 fuel_flow_history[sample_idx] = int(dut.current_fuel_flow.value)
                 sample_idx += 1
 
-                if (sample_idx >= 5000):
+                if (sample_idx >= num_samples):
                     break
 
         # Verifies outputs.
