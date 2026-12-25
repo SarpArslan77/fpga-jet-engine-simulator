@@ -1,6 +1,8 @@
 
 #* scripts/python/config_loader.py
 
+#TODO Add docstring for all the other post init validations here.
+
 #* ======= Libraries =======
 # ------- Natives. -------
 import math
@@ -382,25 +384,6 @@ class TbEngineCfg:
             raise ValueError(f"axi_decoupled_delay_cycles must be positive, got {self.axi_decoupled_delay_cycles}")
 
 @dataclass(frozen = True, slots = True)
-class CalibrationCfg:
-    """
-    Configuration parameters governing empirical system identification and parameter fitting.
-
-    Defines offline regression hyperparameters used to resolve steady-state collinearity
-    and constrain aerodynamic parameter estimation during Ordinary Least Squares (OLS) fitting.
-
-    Attributes:
-        cooling_ratio (float): Dimensionless aerodynamic cooling-to-heat ratio (K_cool / K_heat)
-            constraining the steady-state thermal energy balance.
-    """
-    cooling_ratio: float
-
-    def __post_init__(self) -> None:
-        _validate_finite_num(self.cooling_ratio, "cooling_ratio")
-        if not (0.0 < self.cooling_ratio < 1.0):
-            raise ValueError(f"cooling_ratio must be strictly between 0.0 and 1.0, got {self.cooling_ratio}")
-
-@dataclass(frozen = True, slots = True)
 class MemoryCfg:
     """
     Configuration parameters governing the System-on-Chip (SoC) memory subsystem.
@@ -417,7 +400,7 @@ class MemoryCfg:
     mem_size_bytes: int
     mem_init_hex_file_name: str
 
-    def __post_init__(self) -> None:
+    def _validate_mem_size(self) -> None:
         _validate_int(self.mem_size_bytes, "mem_size_bytes")
         if self.mem_size_bytes <= 0:
             raise ValueError(f"mem_size_bytes must be strictly positive, got {self.mem_size_bytes}")
@@ -426,14 +409,20 @@ class MemoryCfg:
         if (self.mem_size_bytes & (self.mem_size_bytes - 1)) != 0:
             raise ValueError(f"mem_size_bytes ({self.mem_size_bytes}) must be a power of two")
 
+    def _validate_mem_init_file_name(self) -> None:
         if not isinstance(self.mem_init_hex_file_name, str):
             raise TypeError(f"mem_init_hex_file_name must be a string, got {type(self.mem_init_hex_file_name).__name__}")
-        if self.mem_init_hex_file_name != "":
-            stripped = self.mem_init_hex_file_name.strip()
-            if not stripped or (self.mem_init_hex_file_name != stripped):
-                raise ValueError(f"mem_init_hex_file_name must not have leading/trailing spaces, got '{self.mem_init_hex_file_name}'")
-            if not self.mem_init_hex_file_name.endswith((".mem", ".hex")):
-                raise ValueError(f"mem_init_hex_file_name must have a '.mem' or '.hex' extension, got '{self.mem_init_hex_file_name}'")
+        if self.mem_init_hex_file_name == "":
+            return
+        stripped = self.mem_init_hex_file_name.strip()
+        if not stripped or (self.mem_init_hex_file_name != stripped):
+            raise ValueError(f"mem_init_hex_file_name must not have leading/trailing spaces, got '{self.mem_init_hex_file_name}'")
+        if not self.mem_init_hex_file_name.endswith((".mem", ".hex")):
+            raise ValueError(f"mem_init_hex_file_name must have a '.mem' or '.hex' extension, got '{self.mem_init_hex_file_name}'")
+
+    def __post_init__(self) -> None:
+        self._validate_mem_size()
+        self._validate_mem_init_file_name()
 
 @dataclass(frozen = True, slots = True)
 class ControllerCfg:
@@ -474,7 +463,7 @@ class ControllerCfg:
 
     control_step: float
 
-    def __post_init__(self) -> None:
+    def _validate_controller_types(self) -> None:
         for name, val in [
             ("proportional_gain", self.proportional_gain),
             ("integral_gain", self.integral_gain),
@@ -494,36 +483,64 @@ class ControllerCfg:
         ]:
             _validate_int(val, name)
 
-        if self.proportional_gain < 0.0:
-            raise ValueError(f"Proportional gain must be non-negative, got {self.proportional_gain}")
-        if self.integral_gain < 0.0:
-            raise ValueError(f"Integral gain must be non-negative, got {self.integral_gain}")
-        if self.min_fuel_flow < 0.0:
-            raise ValueError(f"Minimum fuel flow must be non-negative, got {self.min_fuel_flow}")
+    def _validate_controller_bounds(self) -> None:
+        for name, val in [
+            ("proportional_gain", self.proportional_gain),
+            ("integral_gain", self.integral_gain),
+            ("min_fuel_flow", self.min_fuel_flow),
+            ("target_speed", self.target_speed),
+        ]:
+            if val < 0.0:
+                raise ValueError(f"{name} must be non-negative, got {val}")
+
         if self.max_fuel_flow <= self.min_fuel_flow:
-            raise ValueError(f"Maximum fuel flow ({self.max_fuel_flow}) must exceed minimum ({self.min_fuel_flow})")
-        if self.target_speed < 0.0:
-            raise ValueError(f"Target speed must be non-negative, got {self.target_speed}")
+            raise ValueError(
+                f"Maximum fuel flow ({self.max_fuel_flow}) must exceed minimum ({self.min_fuel_flow})"
+            )
         if self.control_step <= 0.0:
             raise ValueError(f"Control step must be positive, got {self.control_step}")
+
+    def __post_init__(self) -> None:
+        self._validate_controller_types()
+        self._validate_controller_bounds()
 
 @dataclass(frozen = True, slots = True)
 class TbSocCfg:
     """
     Configuration parameters governing System-on-Chip (SoC) Cocotb verification tests.
 
-    Defines reference fuel flow thresholds for end-to-end RISC-V + Engine hardware-in-the-loop co-simulation
-    tests.
+    Defines open-loop reference fuel flow thresholds and closed-loop telemetry settling
+    durations for end-to-end RISC-V + Engine hardware-in-the-loop (HIL) co-simulation tests.
 
     Attributes:
         smoke_test_fuel_flow (float): Baseline fuel flow rate during open-loop smoke tests [kg/h].
+        settling_duration (float): Physical simulation hold duration for closed-loop telemetry settling [s].
     """
     smoke_test_fuel_flow: float
+    settling_duration: float
 
     def __post_init__(self) -> None:
+        """
+        Validates that SoC testbench parameters are finite, strictly positive floats.
+
+        Raises:
+            TypeError: If any field is non-numeric or boolean.
+            ValueError: If any field is non-finite or non-positive.
+
+        Returns:
+            None
+        """
         _validate_finite_num(self.smoke_test_fuel_flow, "smoke_test_fuel_flow")
         if self.smoke_test_fuel_flow <= 0.0:
-            raise ValueError(f"smoke_test_fuel_flow must be positive, got {self.smoke_test_fuel_flow}")
+            raise ValueError(
+                f"smoke_test_fuel_flow must be positive, got {self.smoke_test_fuel_flow}"
+            )
+
+        _validate_finite_num(self.settling_duration, "settling_duration")
+        if self.settling_duration <= 0.0:
+            raise ValueError(
+                f"settling_duration must be positive, got {self.settling_duration}"
+            )
 
 @dataclass(frozen = True, slots = True)
 class SystemCfg:
@@ -544,7 +561,6 @@ class SystemCfg:
         register (RegisterCfg): AXI4-Lite memory-mapped register address offsets.
         tb_engine (TbEngineCfg): Engine co-simulation execution bounds and test timeouts.
         tb_soc (TbSocCfg): SoC co-simulation parameters and telemetry export paths.
-        calibration (CalibrationCfg): Offline empirical system identification hyperparameters.
         memory (MemoryCfg): Memory attributes for its modules in system-on-chip architecture.
         controller (ControllerCfg): Controller boundaries and PI-formula coefficients.
     """
@@ -558,7 +574,6 @@ class SystemCfg:
     register: RegisterCfg
     tb_engine: TbEngineCfg
     tb_soc: TbSocCfg
-    calibration: CalibrationCfg
     memory: MemoryCfg
     controller: ControllerCfg
 
@@ -621,7 +636,7 @@ class CfgLoader:
             Validates config.toml against predefined schemas to detect unmapped or extraneous keys.
 
             Performs root-table and parameter-level key comparisons using set differences.
-            Prevents silent omission of misspelled, deprecated, or unexpected calibration parameters
+            Prevents silent omission of misspelled, deprecated, or unexpected parameters
             in compliance with DO-254 / ISO 26262 safety-critical validation requirements.
 
             Args:
@@ -684,9 +699,6 @@ class CfgLoader:
                     "max_thermal_threshold_cross_duration",
                     "axi_decoupled_delay_cycles"
                 },
-                "calibration": {
-                    "cooling_ratio"
-                },
                 "memory": {
                     "mem_size_bytes",
                     "mem_init_hex_file_name"
@@ -700,7 +712,8 @@ class CfgLoader:
                     "control_step"
                 },
                 "tb_soc": {
-                    "smoke_test_fuel_flow"
+                    "smoke_test_fuel_flow",
+                    "settling_duration"
                 }
             }
 
@@ -959,23 +972,6 @@ class CfgLoader:
             axi_decoupled_delay_cycles = cfg["tb_engine"]["axi_decoupled_delay_cycles"]
         )
 
-    def _init_calibration(
-            self,
-            cfg: dict[str, Any]
-    ) -> CalibrationCfg:
-        """
-        Constructs and validates offline empirical system identification hyperparameters.
-
-        Args:
-            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
-
-        Returns:
-            CalibrationCfg: Validated aerodynamic cooling-to-heat ratio configuration.
-        """
-        return CalibrationCfg(
-            cooling_ratio = cfg["calibration"]["cooling_ratio"]
-        )
-
     def _init_memory(
             self,
             cfg: dict[str, Any]
@@ -1039,20 +1035,20 @@ class CfgLoader:
             cfg: dict[str, Any]
     ) -> TbSocCfg:
         """
-        Loads, validates, and transforms config.toml into a validated SystemCfg instance.
+        Constructs and validates the System-on-Chip testbench configuration.
+
+        Extracts baseline open-loop fuel flow commands and closed-loop settling
+        hold duration parameters from the parsed configuration dictionary.
 
         Args:
-            cfg_file_path (Path): Filesystem path to the root config.toml file.
-
-        Raises:
-            tomllib.TOMLDecodeError: If config.toml contains invalid TOML syntax.
-            ValueError: If unmapped keys or invalid physical parameter ranges are detected.
+            cfg (dict[str, Any]): Parsed dictionary loaded from config.toml.
 
         Returns:
-            SystemCfg: Fully populated, strongly typed central configuration object.
+            TbSocCfg: Validated SoC testbench execution timing and telemetry configuration.
         """
         return TbSocCfg(
-            smoke_test_fuel_flow = cfg["tb_soc"]["smoke_test_fuel_flow"]
+            smoke_test_fuel_flow = cfg["tb_soc"]["smoke_test_fuel_flow"],
+            settling_duration = cfg["tb_soc"]["settling_duration"],
         )
 
     def load_cfg (
@@ -1075,18 +1071,12 @@ class CfgLoader:
         # Validates the user-inputted parameters.
         self._validate_config_keys(config = cfg)
 
-        # Defines some helper-parameters from the config file.
-        INT_BIT_WIDTH: int = cfg["representation"]["int_bit_width"]
-        FRACTIONAL_BIT_WIDTH: int = cfg["representation"]["fractional_bit_width"]
-
-        SIMULATION_STEP: float = cfg["simulation"]["simulation_step"]
-
         # ------- Dataclass Initializations. -------
         # Pre-binds common keyword arguments.
         quantize_float_partial = partial(
             quantize_float,
-            int_bit_width = INT_BIT_WIDTH,
-            fractional_bit_width = FRACTIONAL_BIT_WIDTH,
+            int_bit_width = cfg["representation"]["int_bit_width"],
+            fractional_bit_width = cfg["representation"]["fractional_bit_width"],
             signed = True
         )
 
@@ -1099,7 +1089,7 @@ class CfgLoader:
             ),
             "inertia": self._init_inertia(
                 cfg = cfg,
-                simulation_step = SIMULATION_STEP,
+                simulation_step = cfg["simulation"]["simulation_step"],
                 quantize_float_partial = quantize_float_partial
             ),
             "gain": self._init_gain(
@@ -1114,7 +1104,6 @@ class CfgLoader:
             "register": self._init_register(cfg = cfg),
             "tb_engine": self._init_tb_engine(cfg = cfg),
             "tb_soc": self._init_tb_soc(cfg = cfg),
-            "calibration": self._init_calibration(cfg = cfg),
             "memory": self._init_memory(cfg = cfg),
             "controller": self._init_controller(
                 cfg = cfg,
