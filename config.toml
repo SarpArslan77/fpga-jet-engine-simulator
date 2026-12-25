@@ -17,15 +17,15 @@ thermal_time_const = 0.8
 settling_band = 0.2
 
 [gain]
-speed_gain_coeff = 1.0
+speed_gain_coeff = 0.9992
 compressor_pressure_gain = 0.0171
-combustion_heat_gain = 3.4645
-mass_overflow_cooling_gain = 1.3858
-combustion_base_temperature = 295.563 # [C*].
+combustion_heat_gain = 4.2467
+mass_overflow_cooling_gain = 2.1658
+combustion_base_temperature = 295.3995 # [*C].
 
 [limit]
 max_rotational_speed = 110.0
-max_exhaust_gas_temperature = 720.0
+max_exhaust_gas_temperature = 720.0 # [*C].
 
 [synthesis]
 synth_target_period = 11.00 # [ns].
@@ -49,9 +49,7 @@ axi_decoupled_delay_cycles = 3
 
 [tb_soc]
 smoke_test_fuel_flow = 50.0
-
-[calibration]
-cooling_ratio = 0.40 #TODO scientifically find these value out.
+settling_duration = 5.0
 
 [memory]
 mem_size_bytes = 16384
