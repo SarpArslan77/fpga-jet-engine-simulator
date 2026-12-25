@@ -1,5 +1,5 @@
 
-//* rtl/engine/engine/calculate_derivatives.v
+//* rtl/engine/calculate_derivatives.v
 
 `timescale 1ns / 1ps
 

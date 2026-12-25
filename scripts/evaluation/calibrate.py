@@ -1,3 +1,8 @@
+
+#* scripts/evaluation/calibrate.py
+
+#TODO Fix the under texts.
+
 #? ==============================================================================================
 #? SYSTEM IDENTIFICATION & PARAMETER CALIBRATION (SR-30 BENCHMARK)
 #? ==============================================================================================
@@ -116,91 +121,47 @@ from pandas import DataFrame
 from scripts.evaluation.calculate_metrics import CalculatedMetrics, MetricsCalculator
 from scripts.utils.quantize import quantize_float
 
-#* ======= Calibrated Gains Output Dataclass =======
+#* ======= Calibrateds Output Dataclass =======
 @dataclass(frozen = True, slots = True)
-class CalibratedGains:
-    """
-    Container holding empirical transfer gains and residual quality metrics.
-
-    Stores continuous floating-point coefficients estimated via Ordinary Least Squares (OLS)
-    regression against experimental SR-30 testbed data, along with their bit-true Q16.16
-    quantized representations and statistical verification metrics.
-
-    Attributes:
-        speed_gain_coeff (float): Identified continuous rotational speed gain (K_N) [% / (kg/h)].
-        compressor_pressure_gain (float): Identified continuous pressure gain (K_P) [kPa / %²].
-        combustion_heat_gain (float): Identified continuous combustion heat gain (K_heat) [°C / (kg/h)].
-        mass_overflow_cooling_gain (float): Identified continuous airflow cooling gain (K_cool) [°C / %].
-        speed_gain_coeff_quantized (int): Quantized speed gain in raw Q16.16 LSBs.
-        compressor_pressure_gain_quantized (int): Quantized pressure gain in raw Q16.16 LSBs.
-        combustion_heat_gain_quantized (int): Quantized combustion heat gain in raw Q16.16 LSBs.
-        mass_overflow_cooling_gain_quantized (int): Quantized airflow cooling gain in raw Q16.16 LSBs.
-        speed_metrics (CalculatedMetrics): Statistical residual error metrics for rotational speed.
-        pressure_metrics (CalculatedMetrics): Statistical residual error metrics for compressor pressure.
-        temperature_metrics (CalculatedMetrics): Statistical residual error metrics for exhaust temperature.
-    """
-    # ------- Estimated Continuous (Floats) Gains. -------
+class Calibrated:
+    # -> Estimated Continuous (Floats) Gains.
     speed_gain_coeff: float
     compressor_pressure_gain: float
     combustion_heat_gain: float
     mass_overflow_cooling_gain: float
+    combustion_base_temperature: float
+    cooling_ratio: float
 
-    # ------- Quantized (Integers) Gains. -------
+    # -> Quantized (Integers) Gains.
     speed_gain_coeff_quantized: int
     compressor_pressure_gain_quantized: int
     combustion_heat_gain_quantized: int
     mass_overflow_cooling_gain_quantized: int
+    combustion_base_temperature_quantized: int
 
-    # ------- Subsystem Statistical Metrics. -------
+    # -> Subsystem Statistical Metrics.
     speed_metrics: CalculatedMetrics
     pressure_metrics: CalculatedMetrics
     temperature_metrics: CalculatedMetrics
 
 #* ======= Config Gains Calibrator Dataclass =======
 @dataclass(frozen = True, slots = True)
-class CfgGainsCalibrator:
-    """
-    Configuration parameters governing empirical SR-30 system identification.
-
-    Attributes:
-        sr30_benchmark_file_path (Path): Filesystem path to the empirical SR-30 steady-state CSV dataset.
-        fractional_bit_width (int): Radix point bit shift width used for fixed-point quantization.
-        int_bit_width (int): Integer word length allocated including the sign bit.
-        cooling_ratio (float): Dimensionless aerodynamic cooling-to-heat ratio (K_cool / K_heat)
-            used to constrain the thermal balance regression.
-    """
+class CfgCalibrator:
+    # -> Paths.
     sr30_benchmark_file_path: Path
+    cooling_ratio_calibration_results_file_path: Path
 
+    # -> Representation.
     fractional_bit_width: int
     int_bit_width: int
 
-    cooling_ratio: float
-
 #* ======= Gains Calibrator Class =======
-class GainsCalibrator:
-    """
-    Empirical system identification engine for single-spool turbojet transfer gains.
-
-    Executes decoupled Ordinary Least Squares (OLS) regression models on steady-state
-    engine plateaus from experimental literature (SR-30 testbed), deriving rotor speed ($K_N$),
-    compressor pressure ($K_P$), and exhaust gas temperature ($K_{\text{heat}}, K_{\text{cool}}, T_{\text{comb-base}}$)
-    parameters while enforcing physical boundary gates and Q16.16 quantization.
-    """
+class Calibrator:
     def __init__(
             self,
-            cfg_gains_calibrator: CfgGainsCalibrator
+            cfg_calibrator: CfgCalibrator
     ) -> None:
-        """
-        Initializes the GainsCalibrator instance with system identification configurations.
-
-        Args:
-            config_gains_calibrator (ConfigGainsCalibrator): Configuration container holding
-                benchmark file paths, fixed-point bit widths, and the aerodynamic cooling ratio.
-
-        Returns:
-            None
-        """
-        self._cfg: CfgGainsCalibrator = cfg_gains_calibrator
+        self._cfg: CfgCalibrator = cfg_calibrator
 
     def _load_and_scale_benchmark(self) -> tuple[
             NDArray[float64],
@@ -271,7 +232,6 @@ class GainsCalibrator:
             a = fuel_flow_true,
             b = speed_true
         )
-
         denominator: float64 = np.dot(
             a = fuel_flow_true,
             b = fuel_flow_true
@@ -366,6 +326,7 @@ class GainsCalibrator:
     def _fit_temperature_gains(
             self,
             fuel_flow_true: NDArray[float64],
+            cooling_ratio: float,
             speed_true: NDArray[float64],
             temperature_true: NDArray[float64],
             ambient_temperature: float
@@ -387,6 +348,7 @@ class GainsCalibrator:
 
         Args:
             fuel_flow_true (NDArray[float64]): Commanded benchmark fuel flow rate [kg/h].
+            cooling_ratio (float): Cooling ratio between the heat and cooling gain. [%].
             speed_true (NDArray[float64]): Measured benchmark rotational spool speed [%].
             temperature_true (NDArray[float64]): Measured benchmark exhaust gas temperature [°C].
             ambient_temperature (float): Ambient baseline air temperature [°C].
@@ -402,7 +364,7 @@ class GainsCalibrator:
                 - calculated_metrics (CalculatedMetrics): Statistical residual error metrics.
         """
         # Constructs the single 1D regressor (x) and dependent vector (y).
-        regressor: NDArray[float64] = fuel_flow_true - (self._cfg.cooling_ratio * speed_true)
+        regressor: NDArray[float64] = fuel_flow_true - (cooling_ratio * speed_true)
         dependent: NDArray[float64] = temperature_true - ambient_temperature
 
         # Calculates the means.
@@ -421,7 +383,7 @@ class GainsCalibrator:
 
         # Calculates heat- (K_heat) and cooling (K_cool) gains.
         heat_gain = float(numerator / denominator)
-        cooling_gain: float = heat_gain * self._cfg.cooling_ratio
+        cooling_gain: float = heat_gain * cooling_ratio
 
         # Checks for physical sanity (K_heat > 0 and K_cool > 0).
         if (heat_gain <= 0.0):
@@ -453,25 +415,77 @@ class GainsCalibrator:
             calculated_metrics
         )
 
+    def _fit_cooling_ratio(
+            self,
+            fuel_flow_true: NDArray[float64],
+            speed_true: NDArray[float64],
+            temperature_true: NDArray[float64],
+            ambient_temperature: float
+    ) -> float:
+        # Calculates the physical search window.
+        lower_bound: float = 0.10
+        upper_bound: float = 0.90
+        step_size: float = 1e-2
+
+        discretized_lower_bound = round(lower_bound / step_size)
+        discretized_upper_bound = round(upper_bound / step_size)
+
+        # Sweeps the potential cooling ratio values.
+        r2_history: NDArray[float64] = np.empty(
+            (discretized_upper_bound - discretized_lower_bound) + 1,
+            float64
+        )
+        cooling_ratio_history: NDArray[float64] = np.empty(
+            (discretized_upper_bound - discretized_lower_bound) + 1,
+            float64
+        )
+
+        for i, cooling_ratio in enumerate(range(discretized_lower_bound, (discretized_upper_bound + 1))):
+            candidate_cooling_ratio: float = cooling_ratio * step_size
+
+            # Calculates the temperature gains.
+            (   _, # (heat_gain).
+                _, # (cooling_gain).
+                _, # (combustion_base_temperature).
+                calculated_metrics
+            ) = self._fit_temperature_gains(
+                fuel_flow_true = fuel_flow_true,
+                cooling_ratio = candidate_cooling_ratio,
+                speed_true = speed_true,
+                temperature_true = temperature_true,
+                ambient_temperature = ambient_temperature
+            )
+
+            r2_history[i] = calculated_metrics.r2
+            cooling_ratio_history[i] = candidate_cooling_ratio
+
+        # Saves the R2 and cooling ratio histories as csv.
+        self._cfg.cooling_ratio_calibration_results_file_path.parent.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+
+        df = DataFrame(
+            data = {
+                "r2": r2_history,
+                "cooling_ratio": cooling_ratio_history
+            }
+        )
+        df.to_csv(
+            self._cfg.cooling_ratio_calibration_results_file_path,
+            index = False
+        )
+
+        # Finds the best cooling ratio.
+        best_cooling_ratio_idx = int(np.argmax(r2_history))
+        best_cooling_ratio = float(cooling_ratio_history[best_cooling_ratio_idx])
+
+        return best_cooling_ratio
+
     def run_calibration(
             self,
             ambient_conditions: tuple[float, float]
-    ) -> CalibratedGains:
-        """
-        Executes the complete empirical system identification and gain quantization pipeline.
-
-        Loads steady-state benchmark data, fits all three physical subsystems (Speed, Pressure, EGT),
-        validates physical boundary sanity gates, quantizes continuous gains into bit-true Q16.16
-        integers, and bundles the results into a CalibratedGains dataclass.
-
-        Args:
-            ambient_conditions (tuple[float, float]): 2-element tuple of ambient baselines
-                (ambient_pressure [kPa], ambient_temperature [°C]).
-
-        Returns:
-            CalibratedGains: Container populated with continuous gains, quantized LSBs,
-                and residual error verification metrics across all states.
-        """
+    ) -> Calibrated:
         # Unpacks the conditions.
         (   ambient_pressure,
             ambient_temperature
@@ -484,7 +498,7 @@ class GainsCalibrator:
             temperature_true
         ) = self._load_and_scale_benchmark()
 
-        # Calls the gain calibrators.
+        # Calls the calibrators.
         (   speed_gain,
             speed_metrics
         ) = self._fit_speed_gain(
@@ -498,12 +512,19 @@ class GainsCalibrator:
             pressure_true = pressure_true,
             ambient_pressure = ambient_pressure
         )
+        cooling_ratio = self._fit_cooling_ratio(
+            fuel_flow_true = fuel_flow_true,
+            speed_true = speed_true,
+            temperature_true = temperature_true,
+            ambient_temperature = ambient_temperature
+        )
         (   heat_gain,
             cooling_gain,
             combustion_base_temperature,
             temperature_metrics
         ) = self._fit_temperature_gains(
             fuel_flow_true = fuel_flow_true,
+            cooling_ratio = cooling_ratio,
             speed_true = speed_true,
             temperature_true = temperature_true,
             ambient_temperature = ambient_temperature
@@ -522,17 +543,21 @@ class GainsCalibrator:
         pressure_gain_quantized: int = quantize_float_partial(pressure_gain)
         heat_gain_quantized: int = quantize_float_partial(heat_gain)
         cooling_gain_quantized: int = quantize_float_partial(cooling_gain)
+        combustion_base_temperature_quantized: int = quantize_float_partial(combustion_base_temperature)
 
         # Packs everything into output dataclass.
-        return CalibratedGains(
+        return Calibrated(
             speed_gain_coeff = speed_gain,
             compressor_pressure_gain = pressure_gain,
             combustion_heat_gain = heat_gain,
             mass_overflow_cooling_gain = cooling_gain,
+            combustion_base_temperature = combustion_base_temperature,
+            cooling_ratio = cooling_ratio,
             speed_gain_coeff_quantized = speed_gain_quantized,
             compressor_pressure_gain_quantized = pressure_gain_quantized,
             combustion_heat_gain_quantized = heat_gain_quantized,
             mass_overflow_cooling_gain_quantized = cooling_gain_quantized,
+            combustion_base_temperature_quantized = combustion_base_temperature_quantized,
             speed_metrics = speed_metrics,
             pressure_metrics = pressure_metrics,
             temperature_metrics = temperature_metrics
@@ -541,17 +566,17 @@ class GainsCalibrator:
     @classmethod
     def print_calibration_report(
             cls,
-            calibrated_gains: CalibratedGains
+            calibrated_gains: Calibrated
     ) -> None:
         """
         Prints a formatted tabular terminal report of the empirical calibration results.
 
         Displays identified continuous parameters, quantized Q16.16 integer LSB values,
-        coefficient of determination (R²) scores, and detailed residual error metrics
-        (MAE, RMSE, Peak Error) for verification and documentation.
+        coefficient of determination (R²) scores, the swept cooling ratio (r), and
+        detailed residual error metrics (MAE, RMSE, Peak Error) for verification.
 
         Args:
-            calibrated_gains (CalibratedGains): Dataclass containing identified gains and metrics.
+            calibrated_gains (Calibrated): Dataclass containing identified gains, cooling ratio, and metrics.
 
         Returns:
             None
@@ -597,6 +622,20 @@ class GainsCalibrator:
             f"{'K_cool':^8} | "
             f"{calibrated_gains.mass_overflow_cooling_gain:>14.4f} | "
             f"{f'{calibrated_gains.mass_overflow_cooling_gain_quantized:,} LSBs':>18} | "
+            f"{calibrated_gains.temperature_metrics.r2:>10.4f}"
+        )
+        print(
+            f"  {'Combustion Base Temp.':<28} | "
+            f"{'T_comb':^8} | "
+            f"{calibrated_gains.combustion_base_temperature:>14.4f} | "
+            f"{f'{calibrated_gains.combustion_base_temperature_quantized:,} LSBs':>18} | "
+            f"{calibrated_gains.temperature_metrics.r2:>10.4f}"
+        )
+        print(
+            f"  {'Cooling Ratio (Swept)':<28} | "
+            f"{'r':^8} | "
+            f"{calibrated_gains.cooling_ratio:>14.4f} | "
+            f"{'-':^18} | "
             f"{calibrated_gains.temperature_metrics.r2:>10.4f}"
         )
         print(divider_single)

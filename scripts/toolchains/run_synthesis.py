@@ -1,5 +1,5 @@
 
-#* scripts/python/run_vivado.py
+#* scripts/python/run_synthesis.py
 
 #* ======= Libraries =======
 # ------- Natives. -------

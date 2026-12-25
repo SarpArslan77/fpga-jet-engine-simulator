@@ -657,7 +657,7 @@ class GraphVisualizer:
 
     def run_soc_visualization(
                 self,
-                soc_results_csv_file_path: Path,
+                soc_smoke_test_results_file_path: Path,
                 simulation_step: float,
                 fractional_bit_width: int,
                 target_speed: float,
@@ -671,7 +671,7 @@ class GraphVisualizer:
             comparative step-response waveform with the target speed setpoint marker.
 
             Args:
-                soc_results_csv_file_path (Path): Filesystem path to the exported SoC telemetry CSV.
+                soc_smoke_test_results_file_path (Path): Filesystem path to the exported SoC telemetry CSV.
                 simulation_step (float): Discrete hardware solver interval (dt) in seconds [s].
                 fractional_bit_width (int): Fixed-point fractional bit shift width used for unscaling.
                 target_speed (float): Closed-loop rotational speed setpoint [%].
@@ -681,7 +681,7 @@ class GraphVisualizer:
                 None
             """
             # Loads and unscales quantized Q16.16 telemetry back to physical engineering units.
-            df: DataFrame = pd.read_csv(soc_results_csv_file_path)
+            df: DataFrame = pd.read_csv(soc_smoke_test_results_file_path)
             scale_factor: int = 1 << fractional_bit_width
 
             fuel_flow_history: NDArray[float64] = df["fuel_flow"].to_numpy(dtype = float64) / scale_factor
@@ -751,3 +751,86 @@ class GraphVisualizer:
                 plt.show()
             else:
                 plt.close(soc_fig)
+
+    def run_cooling_ratio_visualization(
+            self,
+            cooling_ratio_calibration_results_file_path: Path,
+            show_plots: bool
+    ) -> None:
+        """
+        Plots the cooling-ratio sensitivity sweep (R² vs. r) from calibration CSV output.
+
+        Reads the swept aerodynamic cooling ratio candidates and corresponding EGT
+        goodness-of-fit (R²) scores, highlights the optimal peak candidate with a
+        vertical marker and legend annotation, and saves the figure at 300 DPI.
+
+        Args:
+            cooling_ratio_calibration_results_file_path (Path): Filesystem path to the cooling-ratio sweep CSV.
+            show_plots (bool): Flag indicating whether to invoke plt.show() to display the figure.
+
+        Returns:
+            None
+        """
+        # Loads swept cooling-ratio candidates and R² scores.
+        df: DataFrame = pd.read_csv(cooling_ratio_calibration_results_file_path)
+
+        cooling_ratio_history: NDArray[float64] = df["cooling_ratio"].to_numpy(dtype = float64)
+        r2_history: NDArray[float64] = df["r2"].to_numpy(dtype = float64)
+
+        best_idx: int = int(np.argmax(r2_history))
+        best_r: float = float(cooling_ratio_history[best_idx])
+        best_r2: float = float(r2_history[best_idx])
+
+        # ------- Plots Sensitivity Sweep. -------
+        sweep_fig, sweep_ax_obj = plt.subplots(1, 1)
+        sweep_ax: Axes = sweep_ax_obj
+
+        self._plot_data_history(
+            ax = sweep_ax,
+            time_history = cooling_ratio_history,
+            data_history = r2_history,
+            data_label = "EGT Fit (R²)",
+            data_linestyle = self._cfg.temperature_floating_linestyle,
+            data_color = self._cfg.temperature_floating_color,
+            data_linewidth = self._cfg.temperature_floating_linewidth,
+            ax_title = "Cooling Ratio Sensitivity Sweep (SR-30 Benchmark)",
+            ax_xlabel = "Cooling Ratio r (K_cool / K_heat) [-]",
+            ax_ylabel = "Coefficient of Determination (R²)",
+            grid_linestyle = self._cfg.temperature_grid_linestyle,
+            grid_alpha = self._cfg.temperature_grid_alpha,
+            legend_loc = "best"
+        )
+
+        # Highlights the optimal cooling ratio peak.
+        sweep_ax.axvline(
+            x = best_r,
+            color = self._cfg.engine_failure_line_color,
+            linestyle = "--",
+            linewidth = 1.5,
+            label = f"Best r = {best_r:.2f} (R² = {best_r2:.6f})"
+        )
+        sweep_ax.scatter(
+            x = [best_r],
+            y = [best_r2],
+            color = self._cfg.engine_failure_line_color,
+            zorder = 5
+        )
+        sweep_ax.legend(loc = "best")
+
+        sweep_fig.tight_layout()
+
+        # ------- Saves & Displays Figure. -------
+        self._cfg.plots_output_dir_path.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+        sweep_fig.savefig(
+            fname = self._cfg.plots_output_dir_path / "cooling_ratio_sensitivity.png",
+            dpi = 300,
+            bbox_inches = "tight"
+        )
+
+        if show_plots:
+            plt.show()
+        else:
+            plt.close(sweep_fig)

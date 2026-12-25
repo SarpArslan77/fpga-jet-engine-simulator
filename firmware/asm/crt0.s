@@ -22,7 +22,7 @@ _start:
     la a1, _bss_end
 
 bss_loop:
-    #? bgeu <rs1>, <rs1>, <label> (Branch Greater Than or Equal Unsigned): Compres 'rs1' and 'rs2' as a
+    #? bgeu <rs1>, <rs1>, <label> (Branch Greater Than or Equal Unsigned): Compares 'rs1' and 'rs2' as a
     #   unsigned integers. IF 'rs1 >= rs2', jumps to 'label'; otherwise, execution falls through to the
     #   next instruction.
     # IF current pointer 'a0' has reached or exceeded '_bss_end' 'a1', exit loop.
@@ -38,7 +38,7 @@ bss_loop:
     j bss_loop
 
 bss_done:
-    #? call <symbol> (Call for Subroutine): Pseud-instruction that jumps to the target function label while
+    #? call <symbol> (Call for Subroutine): Pseudo-instruction that jumps to the target function label while
     #   saving the return address of the next instruction into the Return Address register 'ra' (x1) (expands
     #   to 'auipc' + 'jalr').
     # Executes C program entry point 'main()'.
