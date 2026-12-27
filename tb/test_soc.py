@@ -189,7 +189,7 @@ class SocTester:
             }
         )
 
-        soc_smoke_test_results_file_path: Path = self._cfg.soc_smoke_test_results_file_path_str
+        soc_smoke_test_results_file_path: Path = Path(self._cfg.soc_smoke_test_results_file_path_str)
         soc_smoke_test_results_file_path.parent.mkdir(
             parents = True,
             exist_ok = True
