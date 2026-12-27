@@ -1,4 +1,3 @@
-
 #* sim_model/graph_visualizer.py
 
 #* ======= Libraries =======
@@ -15,7 +14,6 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
-from matplotlib.widgets import CheckButtons
 from numpy import float64, int64
 from numpy.typing import NDArray
 from pandas import DataFrame
@@ -83,7 +81,7 @@ class CfgGraphVisualizer:
         engine_failure_text_color (str): Color of the failure annotation label.
         engine_failure_text_fontsize (int): Font size for the failure annotation label.
         engine_failure_text_fontweight (str): Font weight for the failure annotation label.
-        plots_output_dir_path (Path): Output path for the created plots.
+        graph_dir_path (Path): Output directory path for saving generated publication figures.
     """
     # ------- Plot Attributes. -------
     # Fuel Flow and Speed (Floating).
@@ -150,7 +148,7 @@ class CfgGraphVisualizer:
     engine_failure_text_fontweight: str
 
     # ------- Path. -------
-    plots_output_dir_path: Path
+    graph_dir_path: Path
 
 #* ======= Graph Visualizer =======
 histories_type = tuple[NDArray[float64 | int64], NDArray[float64 | int64], NDArray[float64 | int64], NDArray[float64 | int64]]
@@ -176,7 +174,7 @@ class GraphVisualizer:
         Initializes the GraphVisualizer with rendering and styling parameters.
 
         Args:
-            config_graph_visualizer (ConfigGraphVisualizer): Configuration dataclass containing
+            cfg_graph_visualizer (CfgGraphVisualizer): Configuration dataclass containing
                 visual parameters, line properties, grid styles, and failure criteria.
 
         Returns:
@@ -184,8 +182,50 @@ class GraphVisualizer:
         """
         self._cfg: CfgGraphVisualizer = cfg_graph_visualizer
 
-        # Stores active checkbox references to prevent garbage collection.
-        self._checkboxes: list[CheckButtons] = []
+    def _apply_axes_styling(
+            self,
+            ax: Axes,
+            ax_title: str,
+            ax_xlabel: str,
+            ax_ylabel: str,
+            grid_linestyle: str,
+            grid_alpha: float
+    ) -> None:
+        """
+        Applies clean, modern IEEE publication-grade formatting to a Matplotlib axis.
+
+        Configures typography weights, padding, spine border colors, tick parameters,
+        and subtle background grid lines.
+
+        Args:
+            ax (Axes): Target Matplotlib axis object to style.
+            ax_title (str): Subplot title string (empty string to omit).
+            ax_xlabel (str): Horizontal axis label string (empty string to omit).
+            ax_ylabel (str): Vertical axis label string (empty string to omit).
+            grid_linestyle (str): Grid line style pattern.
+            grid_alpha (float): Opacity factor for background grid lines.
+
+        Returns:
+            None
+        """
+        if ax_title:
+            ax.set_title(ax_title, fontsize = 11, fontweight = "bold", pad = 10, color = "#0F172A")
+        if ax_xlabel:
+            ax.set_xlabel(ax_xlabel, fontsize = 10, fontweight = "normal", labelpad = 6, color = "#1E293B")
+        if ax_ylabel:
+            ax.set_ylabel(ax_ylabel, fontsize = 10, fontweight = "normal", labelpad = 6, color = "#1E293B")
+
+        # Configures clean, subtle border spines.
+        for spine in ax.spines.values():
+            spine.set_color("#CBD5E1")
+            spine.set_linewidth(1.0)
+
+        # Configures crisp, non-intrusive tick marks.
+        ax.tick_params(colors = "#334155", labelsize = 9, width = 0.8)
+
+        # Applies soft background grid lines.
+        if grid_linestyle and grid_alpha:
+            ax.grid(True, linestyle = grid_linestyle, alpha = grid_alpha, color = "#E2E8F0", linewidth = 0.8)
 
     def _plot_data_history(
             self,
@@ -206,13 +246,14 @@ class GraphVisualizer:
             grid_linestyle: str,
             grid_alpha: float,
 
-            legend_loc: LegendLocType
+            legend_loc: LegendLocType,
+            ncol: int = 1
     ) -> Line2D:
         """
-        Plots a state trajectory array onto a specified Matplotlib axis with styling configurations.
+        Plots a state trajectory array onto a specified Matplotlib axis with publication styling.
 
-        Configures label identifiers, color, line styles, axis titles, labels, optional grid lines,
-        and sets legend placement.
+        Configures antialiased line rendering, axis aesthetics via helper methods, and
+        professional framed legends.
 
         Args:
             ax (Axes): Target Matplotlib axis object to plot onto.
@@ -232,34 +273,37 @@ class GraphVisualizer:
         Returns:
             Line2D: The constructed 2D line plot object.
         """
-        # Plots the data on the provided axes.
+        # Plots the data on the provided axes with antialiasing enabled.
         line, = ax.plot(
             time_history,
             data_history,
             label = data_label,
             linestyle = data_linestyle,
             color = data_color,
-            linewidth = data_linewidth
+            linewidth = data_linewidth,
+            antialiased = True
         )
 
-        # Applies titles and labels if specified.
-        if ax_title:
-            ax.set_title(ax_title)
-        if ax_xlabel:
-            ax.set_xlabel(ax_xlabel)
-        if ax_ylabel:
-            ax.set_ylabel(ax_ylabel)
+        # Applies modern axis formatting and grid styling.
+        self._apply_axes_styling(
+            ax = ax,
+            ax_title = ax_title,
+            ax_xlabel = ax_xlabel,
+            ax_ylabel = ax_ylabel,
+            grid_linestyle = grid_linestyle,
+            grid_alpha = grid_alpha
+        )
 
-        # Applies grid configurations if specified.
-        if (grid_linestyle) and (grid_alpha):
-            ax.grid(
-                True,
-                linestyle = grid_linestyle,
-                alpha = grid_alpha
-            )
-
-        # Puts the legend in the specified position.
-        ax.legend(loc = legend_loc)
+        # Configures an elegant, semi-transparent legend frame.
+        ax.legend(
+            loc = legend_loc,
+            frameon = True,
+            facecolor = "white",
+            edgecolor = "#E2E8F0",
+            framealpha = 0.95,
+            fontsize = 8.5,
+            ncol = ncol
+        )
 
         return line
 
@@ -270,10 +314,10 @@ class GraphVisualizer:
             axes: list[Axes]
     ) -> None:
         """
-        Draws vertical failure marker lines and text annotations across all telemetry axes.
+        Draws authoritative vertical failure marker lines and text annotations across all telemetry axes.
 
-        Locates the exact simulation timestamp where engine limits were first breached
-        and renders a vertical threshold line and descriptive label across the supplied subplots.
+        Locates the exact simulation timestamp where engine safety limits were first breached
+        and renders a dashed threshold line with a styled callout box across the subplots.
 
         Args:
             failure_indices (NDArray[int64]): Indices of simulation steps where engine speed exceeded max_speed.
@@ -286,103 +330,29 @@ class GraphVisualizer:
         first_failure_idx = int(failure_indices[0])
         failure_time = float(time_history[first_failure_idx])
 
-        # Draws a vertical line and a small text across all subplots.
+        # Draws a vertical line and a highlighted callout box across all subplots.
         for ax in axes:
             ax.axvline(
                 x = failure_time,
                 color = self._cfg.engine_failure_line_color,
                 linestyle = self._cfg.engine_failure_line_linestyle,
                 linewidth = self._cfg.engine_failure_line_linewidth,
+                alpha = 0.9
             )
 
-            # Gets the upper limit of the y-axis.
             _, ax_y_top_limit = ax.get_ylim()
-            engine_failure_text_y_pos = ax_y_top_limit * 0.9
+            engine_failure_text_y_pos = ax_y_top_limit * 0.92
 
             ax.text(
-                x = failure_time + 1,
+                x = failure_time + 0.3,
                 y = engine_failure_text_y_pos,
-                s = "Engine Failure",
+                s = "Emergency Cutoff Trip",
                 color = self._cfg.engine_failure_text_color,
                 fontsize = self._cfg.engine_failure_text_fontsize,
                 fontweight = self._cfg.engine_failure_text_fontweight,
+                bbox = dict(boxstyle = "round,pad=0.2", facecolor = "#FEE2E2", edgecolor = "#EF4444", alpha = 0.8),
                 horizontalalignment = "left"
             )
-
-    def __toggle_checkboxes(
-            self,
-            checkbox: CheckButtons,
-            floating_lines: list[Line2D],
-            fixed_point_lines: list[Line2D],
-            fig: Figure
-    ) -> None:
-        """
-        Callback handler updating line visibility when display mode checkboxes are toggled.
-
-        Queries checkbox states and toggles visibility of floating-point and fixed-point
-        Line2D traces dynamically without requiring a full figure redraw.
-
-        Args:
-            checkbox (CheckButtons): Interactive Matplotlib CheckButtons widget instance.
-            floating_lines (list[Line2D]): Traces associated with floating-point reference data.
-            fixed_point_lines (list[Line2D]): Traces associated with fixed-point model data.
-            fig (Figure): Target Matplotlib figure to refresh.
-
-        Returns:
-            None
-        """
-        # Queries the updated state of both checkboxes.
-        floating_active, fixed_active = checkbox.get_status()
-
-        for floating_line in floating_lines:
-            floating_line.set_visible(b = floating_active)
-
-        for fixed_point_line in fixed_point_lines:
-            fixed_point_line.set_visible(b = fixed_active)
-
-        fig.canvas.draw_idle()
-
-    def _setup_checkboxes(
-            self,
-            fig: Figure,
-            ax: Axes,
-            floating_lines: list[Line2D],
-            fixed_point_lines: list[Line2D]
-    ) -> CheckButtons:
-        """
-        Instantiates interactive CheckButtons widgets on a dedicated figure axis.
-
-        Configures check states for 'Floating' and 'Fixed Point' traces and binds visibility
-        toggle callbacks to the associated plot lines.
-
-        Args:
-            fig (Figure): Target Matplotlib figure owning the axes.
-            ax (Axes): Dedicated manual axis reserved for the checkbox widget.
-            floating_lines (list[Line2D]): List of plotted lines representing floating-point traces.
-            fixed_point_lines (list[Line2D]): List of plotted lines representing fixed-point traces.
-
-        Returns:
-            CheckButtons: The initialized interactive checkbox controller instance.
-        """
-        # 'CheckButtons' allow checkboxes to toggle individual modes.
-        # ? actives: Initial check state of the buttons.
-        checkbox = CheckButtons(
-            ax,
-            ("Floating", "Fixed Point"),
-            actives = (True, True)
-        )
-
-        # Passes a callable that executes the toggle method.
-        checkbox.on_clicked(
-            lambda label: self.__toggle_checkboxes(
-                checkbox = checkbox,
-                floating_lines = floating_lines,
-                fixed_point_lines = fixed_point_lines,
-                fig = fig
-            )
-        )
-
-        return checkbox
 
     def run_engine_visualization(
             self,
@@ -402,8 +372,8 @@ class GraphVisualizer:
         - Compressor Pressure
         - Exhaust Gas Temperature
 
-        Configures interactive visibility checkboxes for both data modes, attaches failure
-        event markers if operational limits were breached, and optionally displays plots via GUI.
+        Attaches failure event markers if operational limits were breached, and exports
+        high-resolution PNGs at 300 DPI without interactive UI elements.
 
         Args:
             histories_floating (histories_type): 4-tuple of floating-point reference arrays
@@ -411,7 +381,7 @@ class GraphVisualizer:
             histories_fixed_point_scaled (histories_type): 4-tuple of scaled fixed-point arrays
                 (fuel_flow, speed, pressure, temperature).
             time_history (NDArray[float64]): Physical simulation time steps in seconds.
-            show_plots (bool): Flag indicating whether to invoke plt.show() to block and display UI.
+            show_plots (bool): Flag indicating whether to invoke plt.show() to block and display GUI.
 
         Returns:
             None
@@ -420,15 +390,15 @@ class GraphVisualizer:
         fuel_flow_history_floating, speed_history_floating, pressure_history_floating, temperature_history_floating = histories_floating
         fuel_flow_history_fixed_point, speed_history_fixed_point, pressure_history_fixed_point, temperature_history_fixed_point = histories_fixed_point_scaled
 
-        # Clear any existing checkboxes to avoid leaks in successive runs
-        self._checkboxes.clear()
-
         # ------- Plots the datas. -------
         # Fuel Flow and Rotational Speed.
-        fuel_flow_and_speed_fig, fuel_flow_and_speed_ax_obj = plt.subplots(1, 1)
+        fuel_flow_and_speed_fig, fuel_flow_and_speed_ax_obj = plt.subplots(1, 1, figsize = (6.8, 4.4))
         fuel_flow_and_speed_ax: Axes = fuel_flow_and_speed_ax_obj
 
-        line_fuel_flow_floating = self._plot_data_history(
+        # Adds Y-axis headroom so the legend sits cleanly above the 90% curve.
+        fuel_flow_and_speed_ax.set_ylim(-5, 108)
+
+        self._plot_data_history(
             ax = fuel_flow_and_speed_ax,
             time_history = time_history,
             data_history = fuel_flow_history_floating,
@@ -441,10 +411,11 @@ class GraphVisualizer:
             ax_ylabel = "[kg/h] / [%]",
             grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
             grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
-            legend_loc = "upper right"
+            legend_loc = "upper right",
+            ncol = 2  # Makes the legend a compact 2x2 grid!
         )
 
-        line_fuel_flow_fixed_point = self._plot_data_history(
+        self._plot_data_history(
             ax = fuel_flow_and_speed_ax,
             time_history = time_history,
             data_history = fuel_flow_history_fixed_point,
@@ -457,10 +428,11 @@ class GraphVisualizer:
             ax_ylabel = "[kg/h] / [%]",
             grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
             grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
-            legend_loc = "upper right"
+            legend_loc = "upper right",
+            ncol = 2
         )
 
-        line_speed_floating = self._plot_data_history(
+        self._plot_data_history(
             ax = fuel_flow_and_speed_ax,
             time_history = time_history,
             data_history = speed_history_floating,
@@ -473,10 +445,11 @@ class GraphVisualizer:
             ax_ylabel = "[kg/h] / [%]",
             grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
             grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
-            legend_loc = "upper right"
+            legend_loc = "upper right",
+            ncol = 2
         )
 
-        line_speed_fixed_point = self._plot_data_history(
+        self._plot_data_history(
             ax = fuel_flow_and_speed_ax,
             time_history = time_history,
             data_history = speed_history_fixed_point,
@@ -489,14 +462,15 @@ class GraphVisualizer:
             ax_ylabel = "[kg/h] / [%]",
             grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
             grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
-            legend_loc = "upper right"
+            legend_loc = "upper right",
+            ncol = 2
         )
 
         # Compressor Pressure.
-        pressure_fig, pressure_ax_obj = plt.subplots(1, 1)
+        pressure_fig, pressure_ax_obj = plt.subplots(1, 1, figsize = (6.8, 4.4))
         pressure_ax: Axes = pressure_ax_obj
 
-        line_pressure_floating = self._plot_data_history(
+        self._plot_data_history(
             ax = pressure_ax,
             time_history = time_history,
             data_history = pressure_history_floating,
@@ -512,7 +486,7 @@ class GraphVisualizer:
             legend_loc = "lower right"
         )
 
-        line_pressure_fixed_point = self._plot_data_history(
+        self._plot_data_history(
             ax = pressure_ax,
             time_history = time_history,
             data_history = pressure_history_fixed_point,
@@ -529,10 +503,10 @@ class GraphVisualizer:
         )
 
         # Exhaust Gas Temperature.
-        temperature_fig, temperature_ax_obj = plt.subplots(1, 1)
+        temperature_fig, temperature_ax_obj = plt.subplots(1, 1, figsize = (6.8, 4.4))
         temperature_ax: Axes = temperature_ax_obj
 
-        line_temperature_floating = self._plot_data_history(
+        self._plot_data_history(
             ax = temperature_ax,
             time_history = time_history,
             data_history = temperature_history_floating,
@@ -542,13 +516,13 @@ class GraphVisualizer:
             data_linewidth = self._cfg.temperature_floating_linewidth,
             ax_title = "Exhaust Gas Temperature over Time",
             ax_xlabel = "Time [s]",
-            ax_ylabel = "[*C]",
+            ax_ylabel = "[°C]",
             grid_linestyle = self._cfg.temperature_grid_linestyle,
             grid_alpha = self._cfg.temperature_grid_alpha,
             legend_loc = "lower right"
         )
 
-        line_temperature_fixed_point = self._plot_data_history(
+        self._plot_data_history(
             ax = temperature_ax,
             time_history = time_history,
             data_history = temperature_history_fixed_point,
@@ -558,7 +532,7 @@ class GraphVisualizer:
             data_linewidth = self._cfg.temperature_fixed_point_linewidth,
             ax_title = "Exhaust Gas Temperature over Time",
             ax_xlabel = "Time [s]",
-            ax_ylabel = "[*C]",
+            ax_ylabel = "[°C]",
             grid_linestyle = self._cfg.temperature_grid_linestyle,
             grid_alpha = self._cfg.temperature_grid_alpha,
             legend_loc = "lower right"
@@ -566,61 +540,10 @@ class GraphVisualizer:
 
         # ------- Finalize layout on standard axes. -------
         fuel_flow_and_speed_fig.tight_layout()
-        fuel_flow_and_speed_fig.subplots_adjust(left = 0.25)
-
         pressure_fig.tight_layout()
-        pressure_fig.subplots_adjust(left = 0.25)
-
         temperature_fig.tight_layout()
-        temperature_fig.subplots_adjust(left = 0.25)
-
-        # ------- Adds custom manual axes (checkboxes). -------
-        checkboxes_ax_fuel_flow_and_speed: Axes = fuel_flow_and_speed_fig.add_axes((0.02, 0.7, 0.18, 0.15))
-        checkboxes_ax_fuel_flow_and_speed.set_title(
-            label = "Display Mode",
-            fontsize = 9,
-            fontweight = "bold"
-        )
-        cb_flow_speed = self._setup_checkboxes(
-            fig = fuel_flow_and_speed_fig,
-            ax = checkboxes_ax_fuel_flow_and_speed,
-            floating_lines = [line_fuel_flow_floating, line_speed_floating],
-            fixed_point_lines = [line_fuel_flow_fixed_point, line_speed_fixed_point]
-        )
-        self._checkboxes.append(cb_flow_speed)
-
-        # Setups checkboxes for pressure.
-        checkboxes_ax_pressure: Axes = pressure_fig.add_axes((0.02, 0.7, 0.18, 0.15))
-        checkboxes_ax_pressure.set_title(
-            label = "Display Mode",
-            fontsize = 9,
-            fontweight = "bold"
-        )
-        cb_pressure = self._setup_checkboxes(
-            fig = pressure_fig,
-            ax = checkboxes_ax_pressure,
-            floating_lines = [line_pressure_floating],
-            fixed_point_lines = [line_pressure_fixed_point]
-        )
-        self._checkboxes.append(cb_pressure)
-
-        # Setups checkboxes for temperature.
-        checkbox_ax_temp: Axes = temperature_fig.add_axes((0.02, 0.7, 0.18, 0.15))
-        checkbox_ax_temp.set_title(
-            label = "Display Mode",
-            fontsize = 9,
-            fontweight = "bold"
-        )
-        cb_temp = self._setup_checkboxes(
-            fig = temperature_fig,
-            ax = checkbox_ax_temp,
-            floating_lines = [line_temperature_floating],
-            fixed_point_lines = [line_temperature_fixed_point]
-        )
-        self._checkboxes.append(cb_temp)
 
         # ------- Adds markers to the plots -------
-        # Vertical Failure Highlight Line.
         failure_indices: NDArray[int64] = np.where(speed_history_floating > self._cfg.max_speed)[0]
         did_it_fail: bool = (len(failure_indices) > 0)
 
@@ -633,8 +556,8 @@ class GraphVisualizer:
                 axes = axes
             )
 
-        # ------- Saves & Displays Figures. -------
-        self._cfg.plots_output_dir_path.mkdir(
+        # ------- Saves Figures. -------
+        self._cfg.graph_dir_path.mkdir(
             parents = True,
             exist_ok = True
         )
@@ -645,7 +568,7 @@ class GraphVisualizer:
         ]
         for fig, file_name in figures_to_save:
             fig.savefig(
-                fname = self._cfg.plots_output_dir_path / file_name,
+                fname = self._cfg.graph_dir_path / file_name,
                 dpi = 300,
                 bbox_inches = "tight"
             )
@@ -656,101 +579,108 @@ class GraphVisualizer:
             plt.close("all")
 
     def run_soc_visualization(
-                self,
-                soc_smoke_test_results_file_path: Path,
-                simulation_step: float,
-                fractional_bit_width: int,
-                target_speed: float,
-                show_plots: bool
-        ) -> None:
-            """
-            Plots the closed-loop RISC-V SoC FADEC response from exported simulation telemetry.
+            self,
+            soc_smoke_test_results_file_path: Path,
+            simulation_step: float,
+            fractional_bit_width: int,
+            target_speed: float,
+            show_plots: bool
+    ) -> None:
+        """
+        Plots the closed-loop RISC-V SoC FADEC response from exported simulation telemetry.
 
-            Loads quantized Q16.16 fuel flow and rotational speed traces from the SoC Cocotb
-            CSV output, scales them back into physical engineering units, and renders a
-            comparative step-response waveform with the target speed setpoint marker.
+        Loads quantized Q16.16 fuel flow and rotational speed traces from the SoC Cocotb
+        CSV output, scales them back into physical engineering units, and renders a
+        comparative step-response waveform with the target speed setpoint marker.
 
-            Args:
-                soc_smoke_test_results_file_path (Path): Filesystem path to the exported SoC telemetry CSV.
-                simulation_step (float): Discrete hardware solver interval (dt) in seconds [s].
-                fractional_bit_width (int): Fixed-point fractional bit shift width used for unscaling.
-                target_speed (float): Closed-loop rotational speed setpoint [%].
-                show_plots (bool): Flag indicating whether to invoke plt.show() to display the figure.
+        Args:
+            soc_smoke_test_results_file_path (Path): Filesystem path to the exported SoC telemetry CSV.
+            simulation_step (float): Discrete hardware solver interval (dt) in seconds [s].
+            fractional_bit_width (int): Fixed-point fractional bit shift width used for unscaling.
+            target_speed (float): Closed-loop rotational speed setpoint [%].
+            show_plots (bool): Flag indicating whether to invoke plt.show() to display the figure.
 
-            Returns:
-                None
-            """
-            # Loads and unscales quantized Q16.16 telemetry back to physical engineering units.
-            df: DataFrame = pd.read_csv(soc_smoke_test_results_file_path)
-            scale_factor: int = 1 << fractional_bit_width
+        Returns:
+            None
+        """
+        # Loads and unscales quantized Q16.16 telemetry back to physical engineering units.
+        df: DataFrame = pd.read_csv(soc_smoke_test_results_file_path)
+        scale_factor: int = 1 << fractional_bit_width
 
-            fuel_flow_history: NDArray[float64] = df["fuel_flow"].to_numpy(dtype = float64) / scale_factor
-            speed_history: NDArray[float64] = df["speed"].to_numpy(dtype = float64) / scale_factor
-            time_history: NDArray[float64] = np.arange(len(df), dtype = float64) * simulation_step
+        fuel_flow_history: NDArray[float64] = df["fuel_flow"].to_numpy(dtype = float64) / scale_factor
+        speed_history: NDArray[float64] = df["speed"].to_numpy(dtype = float64) / scale_factor
+        time_history: NDArray[float64] = np.arange(len(df), dtype = float64) * simulation_step
 
-            # ------- Plots SoC Closed-Loop Telemetry. -------
-            soc_fig, soc_ax_obj = plt.subplots(1, 1)
-            soc_ax: Axes = soc_ax_obj
+        # ------- Plots SoC Closed-Loop Telemetry. -------
+        soc_fig, soc_ax_obj = plt.subplots(1, 1, figsize = (6.8, 4.4))
+        soc_ax: Axes = soc_ax_obj
 
-            self._plot_data_history(
-                ax = soc_ax,
-                time_history = time_history,
-                data_history = fuel_flow_history,
-                data_label = "Commanded Fuel Flow (RISC-V FADEC)",
-                data_linestyle = self._cfg.fuel_flow_fixed_point_linestyle,
-                data_color = self._cfg.fuel_flow_fixed_point_color,
-                data_linewidth = self._cfg.fuel_flow_fixed_point_linewidth,
-                ax_title = "RISC-V SoC Closed-Loop FADEC Step Response",
-                ax_xlabel = "Time [s]",
-                ax_ylabel = "[kg/h] / [%]",
-                grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
-                grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
-                legend_loc = "lower right"
-            )
+        self._plot_data_history(
+            ax = soc_ax,
+            time_history = time_history,
+            data_history = fuel_flow_history,
+            data_label = "Commanded Fuel Flow (FADEC)",
+            data_linestyle = self._cfg.fuel_flow_fixed_point_linestyle,
+            data_color = self._cfg.fuel_flow_fixed_point_color,
+            data_linewidth = self._cfg.fuel_flow_fixed_point_linewidth,
+            ax_title = "RISC-V Closed-Loop FADEC Step Response",
+            ax_xlabel = "Time [s]",
+            ax_ylabel = "Fuel Flow [kg/h]  /  Spool Speed [%]",
+            grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
+            grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
+            legend_loc = "lower right"
+        )
 
-            self._plot_data_history(
-                ax = soc_ax,
-                time_history = time_history,
-                data_history = speed_history,
-                data_label = "Rotational Speed (Engine RTL)",
-                data_linestyle = self._cfg.speed_fixed_point_linestyle,
-                data_color = self._cfg.speed_fixed_point_color,
-                data_linewidth = self._cfg.speed_fixed_point_linewidth,
-                ax_title = "RISC-V SoC Closed-Loop FADEC Step Response",
-                ax_xlabel = "Time [s]",
-                ax_ylabel = "[kg/h] / [%]",
-                grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
-                grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
-                legend_loc = "lower right"
-            )
+        self._plot_data_history(
+            ax = soc_ax,
+            time_history = time_history,
+            data_history = speed_history,
+            data_label = "Rotational Speed (Plant)",
+            data_linestyle = self._cfg.speed_fixed_point_linestyle,
+            data_color = self._cfg.speed_fixed_point_color,
+            data_linewidth = self._cfg.speed_fixed_point_linewidth,
+            ax_title = "RISC-V Closed-Loop FADEC Step Response",
+            ax_xlabel = "Time [s]",
+            ax_ylabel = "Fuel Flow [kg/h]  /  Spool Speed [%]",
+            grid_linestyle = self._cfg.fuel_flow_and_speed_grid_linestyle,
+            grid_alpha = self._cfg.fuel_flow_and_speed_grid_alpha,
+            legend_loc = "lower right"
+        )
 
-            # Draws horizontal target speed setpoint line.
-            soc_ax.axhline(
-                y = target_speed,
-                color = self._cfg.engine_failure_line_color,
-                linestyle = "--",
-                linewidth = 1.5,
-                label = f"Target Setpoint ({target_speed:.1f}%)"
-            )
-            soc_ax.legend(loc = "lower right")
+        # Draws horizontal target speed setpoint reference line.
+        soc_ax.axhline(
+            y = target_speed,
+            color = "#DC2626",
+            linestyle = ":",
+            linewidth = 1.5,
+            label = f"Target Setpoint ({target_speed:.1f}%)"
+        )
+        soc_ax.legend(
+            loc = "lower right",
+            frameon = True,
+            facecolor = "white",
+            edgecolor = "#E2E8F0",
+            framealpha = 0.95,
+            fontsize = 8.5
+        )
 
-            soc_fig.tight_layout()
+        soc_fig.tight_layout()
 
-            # ------- Saves & Displays Figure. -------
-            self._cfg.plots_output_dir_path.mkdir(
-                parents = True,
-                exist_ok = True
-            )
-            soc_fig.savefig(
-                fname = self._cfg.plots_output_dir_path / "soc_closed_loop_response.png",
-                dpi = 300,
-                bbox_inches = "tight"
-            )
+        # ------- Saves & Displays Figure. -------
+        self._cfg.graph_dir_path.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+        soc_fig.savefig(
+            fname = self._cfg.graph_dir_path / "soc_closed_loop_response.png",
+            dpi = 300,
+            bbox_inches = "tight"
+        )
 
-            if show_plots:
-                plt.show()
-            else:
-                plt.close(soc_fig)
+        if show_plots:
+            plt.show()
+        else:
+            plt.close(soc_fig)
 
     def run_cooling_ratio_visualization(
             self,
@@ -782,18 +712,18 @@ class GraphVisualizer:
         best_r2: float = float(r2_history[best_idx])
 
         # ------- Plots Sensitivity Sweep. -------
-        sweep_fig, sweep_ax_obj = plt.subplots(1, 1)
+        sweep_fig, sweep_ax_obj = plt.subplots(1, 1, figsize = (6.8, 4.4))
         sweep_ax: Axes = sweep_ax_obj
 
         self._plot_data_history(
             ax = sweep_ax,
             time_history = cooling_ratio_history,
             data_history = r2_history,
-            data_label = "EGT Fit (R²)",
-            data_linestyle = self._cfg.temperature_floating_linestyle,
-            data_color = self._cfg.temperature_floating_color,
-            data_linewidth = self._cfg.temperature_floating_linewidth,
-            ax_title = "Cooling Ratio Sensitivity Sweep (SR-30 Benchmark)",
+            data_label = "EGT Goodness-of-Fit (R²)",
+            data_linestyle = "-",
+            data_color = "#0284C7",
+            data_linewidth = 2.0,
+            ax_title = "Cooling Ratio Profile Likelihood Sweep (SR-30 Benchmark)",
             ax_xlabel = "Cooling Ratio r (K_cool / K_heat) [-]",
             ax_ylabel = "Coefficient of Determination (R²)",
             grid_linestyle = self._cfg.temperature_grid_linestyle,
@@ -804,28 +734,36 @@ class GraphVisualizer:
         # Highlights the optimal cooling ratio peak.
         sweep_ax.axvline(
             x = best_r,
-            color = self._cfg.engine_failure_line_color,
+            color = "#047857",
             linestyle = "--",
             linewidth = 1.5,
-            label = f"Best r = {best_r:.2f} (R² = {best_r2:.6f})"
+            label = f"Optimal r* = {best_r:.2f} (R² = {best_r2:.6f})"
         )
         sweep_ax.scatter(
             x = [best_r],
             y = [best_r2],
-            color = self._cfg.engine_failure_line_color,
+            color = "#047857",
+            s = 40,
             zorder = 5
         )
-        sweep_ax.legend(loc = "best")
+        sweep_ax.legend(
+            loc = "best",
+            frameon = True,
+            facecolor = "white",
+            edgecolor = "#E2E8F0",
+            framealpha = 0.95,
+            fontsize = 8.5
+        )
 
         sweep_fig.tight_layout()
 
         # ------- Saves & Displays Figure. -------
-        self._cfg.plots_output_dir_path.mkdir(
+        self._cfg.graph_dir_path.mkdir(
             parents = True,
             exist_ok = True
         )
         sweep_fig.savefig(
-            fname = self._cfg.plots_output_dir_path / "cooling_ratio_sensitivity.png",
+            fname = self._cfg.graph_dir_path / "cooling_ratio_sensitivity.png",
             dpi = 300,
             bbox_inches = "tight"
         )
@@ -834,3 +772,95 @@ class GraphVisualizer:
             plt.show()
         else:
             plt.close(sweep_fig)
+
+    def run_pareto_visualization(
+                self,
+                pareto_results_csv_file_path: Path,
+                show_plots: bool
+        ) -> None:
+            """
+            Plots the fixed-point Q-format Pareto frontier (SQNR vs. Fractional Bit Width).
+
+            Reads the design-space exploration CSV results, plots the Signal-to-Quantization-Noise
+            Ratio (SQNR) curves across fractional bit widths for all physical states, highlights
+            the 60 dB target threshold from the research blueprint, and saves the figure at 300 DPI.
+
+            Args:
+                pareto_results_csv_file_path (Path): Filesystem path to the Pareto sweep results CSV.
+                show_plots (bool): Flag indicating whether to invoke plt.show() to display the figure.
+
+            Returns:
+                None
+            """
+            # Loads Pareto sweep CSV results.
+            df: DataFrame = pd.read_csv(pareto_results_csv_file_path)
+
+            frac_bits: NDArray[float64] = df["fractional_bit_width"].to_numpy(dtype = float64)
+            speed_sqnr: NDArray[float64] = df["speed_sqnr"].to_numpy(dtype = float64)
+            pressure_sqnr: NDArray[float64] = df["pressure_sqnr"].to_numpy(dtype = float64)
+            temp_sqnr: NDArray[float64] = df["temperature_sqnr"].to_numpy(dtype = float64)
+
+            # ------- Plots Pareto Frontier. -------
+            pareto_fig, pareto_ax_obj = plt.subplots(1, 1, figsize = (6.8, 4.4))
+            pareto_ax: Axes = pareto_ax_obj
+
+            pareto_ax.plot(
+                frac_bits, speed_sqnr,
+                label = "Rotational Speed (N)",
+                linestyle = "-", color = "#0369A1", linewidth = 2.0, antialiased = True
+            )
+            pareto_ax.plot(
+                frac_bits, pressure_sqnr,
+                label = "Compressor Pressure (P)",
+                linestyle = "-", color = "#6B21A8", linewidth = 2.0, antialiased = True
+            )
+            pareto_ax.plot(
+                frac_bits, temp_sqnr,
+                label = "Exhaust Gas Temp (EGT)",
+                linestyle = "-", color = "#C2410C", linewidth = 2.0, antialiased = True
+            )
+
+            self._apply_axes_styling(
+                ax = pareto_ax,
+                ax_title = "Fixed-Point Q-Format Pareto Frontier (Accuracy vs. Precision)",
+                ax_xlabel = "Fractional Bit Width W_frac [-]",
+                ax_ylabel = "Signal-to-Quantization-Noise Ratio SQNR [dB]",
+                grid_linestyle = "--",
+                grid_alpha = 0.5
+            )
+
+            # Draws target SQNR threshold line (60 dB from research blueprint).
+            pareto_ax.axhline(
+                y = 60.0,
+                color = "#047857",
+                linestyle = "--",
+                linewidth = 1.5,
+                label = "Target Threshold (60 dB)"
+            )
+
+            pareto_ax.legend(
+                loc = "lower right",
+                frameon = True,
+                facecolor = "white",
+                edgecolor = "#E2E8F0",
+                framealpha = 0.95,
+                fontsize = 8.5
+            )
+
+            pareto_fig.tight_layout()
+
+            # ------- Saves & Displays Figure. -------
+            self._cfg.graph_dir_path.mkdir(
+                parents = True,
+                exist_ok = True
+            )
+            pareto_fig.savefig(
+                fname = self._cfg.graph_dir_path / "pareto_frontier.png",
+                dpi = 300,
+                bbox_inches = "tight"
+            )
+
+            if show_plots:
+                plt.show()
+            else:
+                plt.close(pareto_fig)
