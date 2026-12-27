@@ -188,8 +188,15 @@ class SocTester:
                 "speed": speed_history
             }
         )
+
+        soc_smoke_test_results_file_path: Path = self._cfg.soc_smoke_test_results_file_path_str
+        soc_smoke_test_results_file_path.parent.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+
         df.to_csv(
-            Path(self._cfg.soc_smoke_test_results_file_path_str),
+            soc_smoke_test_results_file_path,
             index = False
         )
 

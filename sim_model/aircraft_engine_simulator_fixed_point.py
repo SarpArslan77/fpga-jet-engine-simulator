@@ -221,6 +221,11 @@ class AircraftEngineSimulatorFixedPoint:
             }
         )
 
+        self._cfg.software_results_file_path.parent.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+
         # Exports the dataframe as a csv file.
         df.to_csv(
             self._cfg.software_results_file_path,
