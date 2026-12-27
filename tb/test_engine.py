@@ -514,11 +514,11 @@ class EngineTester:
                     "Stopped at first divergence"
 
             # Compares the results.
-            assert (abs(hardware_speed_result_s_fbw - speed_col[i]) <= 4), \
+            assert (abs(hardware_speed_result_s_fbw - speed_col[i]) <= 0), \
                 f"speed: {hardware_speed_result_s_fbw} vs. {speed_col[i]}"
-            assert (abs(hardware_pressure_result_s_fbw - pressure_col[i]) <= 4), \
+            assert (abs(hardware_pressure_result_s_fbw - pressure_col[i]) <= 0), \
                 f"pressure: {hardware_pressure_result_s_fbw} vs. {pressure_col[i]}"
-            assert (abs(hardware_temperature_result_s_fbw - temperature_col[i]) <= 4), \
+            assert (abs(hardware_temperature_result_s_fbw - temperature_col[i]) <= 0), \
                 f"temperature: {hardware_temperature_result_s_fbw} vs. {temperature_col[i]}"
             assert (hardware_is_engine_broken_result_s_fbw == is_engine_broken_col[i]), \
                 f"is_engine_broken: {hardware_is_engine_broken_result_s_fbw} vs. {is_engine_broken_col[i]}"
