@@ -1,6 +1,6 @@
 [representation]
-int_bit_width = 16
-fractional_bit_width = 16
+int_bit_width = 12
+fractional_bit_width = 20
 
 [simulation]
 simulation_step = 1e-3
