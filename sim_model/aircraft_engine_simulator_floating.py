@@ -41,7 +41,7 @@
 #   iv) K_cool = 6.0 (At 100% compressor speed, airflow cooling subtracts up to -600 *C).
 
 #* ======= Libraries =======
-# ------- Natives. -------
+# ------- Native. -------
 from dataclasses import dataclass
 
 # ------- Externals. -------
@@ -49,6 +49,8 @@ import numpy as np
 from numpy import float64
 from numpy.typing import NDArray
 
+# ------- Custom. -------
+from sim_model.aircraft_engine_simulator_results import AircraftEngineSimulatorResults
 
 #* ======= Aircraft Engine Simulator's (Floating Type) Config Dataclass =======
 @dataclass(frozen = True)
@@ -303,40 +305,8 @@ class AircraftEngineSimulatorFloating:
     def run_simulation(
             self,
             initial_conditions: tuple[float, float, float]
-    ) -> tuple[
-            NDArray[float64],
-            NDArray[float64],
-            NDArray[float64],
-            NDArray[float64],
-            NDArray[float64]
-        ]:
-        """
-        Executes the continuous floating-point simulation across the full scheduled duration.
-
-        At each discrete time step (dt):
-        1. Evaluates fuel flow schedule based on simulation time.
-        2. If structural trip occurs, zeroes fuel flow and disables system gains.
-        3. Computes steady-state target values.
-        4. Evaluates continuous time derivatives via physical time constants.
-        5. Advances states using first-order forward Euler integration.
-        6. Clamps states to physical baseline limits (N >= 0.0, P >= P_amb, T >= T_amb).
-        7. Evaluates structural boundaries (overspeed N > N_max, thermal meltdown T > T_max).
-
-        Args:
-            initial_conditions (tuple[float, float, float]): Starting state vector at t = 0:
-                - initial_speed (float): Initial rotational speed (N[0]) [%].
-                - initial_pressure (float): Initial compressor pressure (P[0]) [kPa].
-                - initial_temperature (float): Initial exhaust gas temperature (T[0]) [°C].
-
-        Returns:
-            tuple[NDArray[float64], NDArray[float64], NDArray[float64], NDArray[float64], NDArray[float64]]:
-                Tuple of 5 logged floating-point NumPy arrays:
-                - fuel_flow_history (NDArray[float64]): Commanded fuel flow over time [kg/h].
-                - speed_history (NDArray[float64]): Rotational speed history [%].
-                - pressure_history (NDArray[float64]): Compressor pressure history [kPa].
-                - temperature_history (NDArray[float64]): Exhaust gas temperature history [°C].
-                - time_history (NDArray[float64]): Simulation timestamps in seconds.
-        """
+    ) -> AircraftEngineSimulatorResults:
+        #TODO AD
         # Unpacks the initial conditions.
         initial_speed, initial_pressure, initial_temperature = initial_conditions
 
@@ -474,10 +444,14 @@ class AircraftEngineSimulatorFloating:
 
         fuel_flow_history[total_steps] = last_fuel_flow
 
-        return (
-            fuel_flow_history,
-            speed_history,
-            pressure_history,
-            temperature_history,
-            time_history
+        # Packs the all histories into a non-permutable dataclass.
+        AircraftEngineSimulatorResults
+
+        return AircraftEngineSimulatorResults(
+            fuel_flow = fuel_flow_history,
+            speed = speed_history,
+            pressure = pressure_history,
+            temperature = temperature_history,
+            time = time_history,
+            engine_status = None
         )
