@@ -237,10 +237,10 @@ class MetricsCalculator:
         """
         # Prints the calculated netrics.
         print(
-            f"  [STATE] {state_name:<24} | "
-            f"MAE: {calculated_metrics.mae:>8.4f} | "
-            f"ME: {calculated_metrics.abs_max:>8.4f} | "
-            f"RMSE: {calculated_metrics.rmse:>8.4f} | "
-            f"R²: {calculated_metrics.r2:>7.4f} | "
-            f"SQNR: {calculated_metrics.sqnr:>7.2f} dB"
+            f"  [STATE] {state_name:<28} | "
+            f"MAE: {calculated_metrics.mae:>13.4g} | "
+            f"ME: {calculated_metrics.abs_max:>13.4g} | "
+            f"RMSE: {calculated_metrics.rmse:>13.4g} | "
+            f"R²: {calculated_metrics.r2:>14.4g} | "
+            f"SQNR: {calculated_metrics.sqnr:>8.2f} dB"
         )

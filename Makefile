@@ -67,8 +67,10 @@ else
 	cd build/project && vivado -mode tcl -source ../../scripts/tcl/project.tcl
 endif
 
+pareto: ## Runs fixed-point Q-format pareto sweep
+	$(PYTHON) main.py --pareto
 
 clean: ## Removes transient simulation builds, Vivado logs and test artifacts.
 	@echo Cleaning transient build and verification artifacts...
-	@$(PYTHON) -c "import shutil, pathlib, glob; [shutil.rmtree(d, ignore_errors=True) for d in ['build/sim', 'build/project', 'build/synth/.Xil', '.Xil']]; [pathlib.Path(p).unlink(missing_ok=True) for p in glob.glob('*.log') + glob.glob('*.jou') + glob.glob('*.str') + glob.glob('build/synth/*.log') + glob.glob('build/synth/*.jou') + glob.glob('build/synth/*.str') + glob.glob('*.vcd') + glob.glob('*.fst') + ['results.xml', 'tb/results.xml', 'build/synth/clockinfo.txt', 'build/synth/clockInfo.txt', 'build/synth/dfx_runtime.txt']]"
+	@$(PYTHON) -c "import shutil, pathlib, glob; [shutil.rmtree(d, ignore_errors=True) for d in ['build/sim', 'build/project', 'build/firmware', 'build/synth/.Xil', '.Xil']]; [pathlib.Path(p).unlink(missing_ok=True) for p in glob.glob('*.log') + glob.glob('*.jou') + glob.glob('*.str') + glob.glob('build/synth/*.log') + glob.glob('build/synth/*.jou') + glob.glob('build/synth/*.str') + glob.glob('*.vcd') + glob.glob('*.fst') + glob.glob('data/output/csv/*') + glob.glob('data/output/graph/*') + ['results.xml', 'tb/results.xml', 'build/synth/clockinfo.txt', 'build/synth/clockInfo.txt', 'build/synth/dfx_runtime.txt']]"
 	@echo Clean completed successfully.

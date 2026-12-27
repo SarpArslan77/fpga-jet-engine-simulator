@@ -191,6 +191,11 @@ class PhysicalRealismVerifier:
             }
         )
 
+        self._cfg.physical_realism_test_results_file_path.parent.mkdir(
+            parents = True,
+            exist_ok = True
+        )
+
         # Exports the dataframe as a csv file.
         df.to_csv(
             self._cfg.physical_realism_test_results_file_path,

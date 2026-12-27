@@ -26,6 +26,7 @@ from pandas import DataFrame
 # ------- Customs. -------
 from scripts.evaluation.calculate_metrics import CalculatedMetrics, MetricsCalculator
 from scripts.evaluation.calibrate import Calibrated, CfgCalibrator, Calibrator
+from scripts.evaluation.pareto_sweep import CfgParetoSweeper, ParetoSweeper
 from scripts.toolchains.build_firmware import CfgFirmwareBuilder, FirmwareBuilder
 from scripts.toolchains.locate_executables import CfgExecutableLocater, ExecutableLocater
 from scripts.toolchains.run_synthesis import CfgSynthesisRunner, SynthesisRunner
@@ -40,6 +41,7 @@ from sim_model.aircraft_engine_simulator_floating import (
     AircraftEngineSimulatorFloating,
     CfgAircraftEngineSimulatorFloating,
 )
+from sim_model.aircraft_engine_simulator_results import AircraftEngineSimulatorResults
 from sim_model.engine_datapath_fixed_point import CfgEngineDatapathFixedPoint, EngineDatapathFixedPoint
 from scripts.evaluation.graph_visualizer import CfgGraphVisualizer, GraphVisualizer
 from sim_model.verify_physical_realism import CfgPhysicalRealismVerifier, PhysicalRealismVerifier
@@ -65,10 +67,13 @@ if __name__ == "__main__":
     INPUT_DIR_PATH: Path = DATA_DIR_PATH / "input"
     SR30_BENCHMARK_FILE_PATH: Path = INPUT_DIR_PATH / "sr30_benchmark.csv"
     OUTPUT_DIR_PATH: Path = DATA_DIR_PATH / "output"
-    COOLING_RATIO_CALIBRATION_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "cooling_ratio_calibration_results.csv"
-    PHYSICAL_REALISM_TEST_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "physical_realism_test_results.csv"
-    SOC_SMOKE_TEST_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "soc_smoke_test_results.csv"
-    SOFTWARE_RESULTS_FILE_PATH: Path = OUTPUT_DIR_PATH / "software_results.csv"
+    CSV_DIR_PATH: Path = OUTPUT_DIR_PATH / "csv"
+    COOLING_RATIO_CALIBRATION_RESULTS_FILE_PATH: Path = CSV_DIR_PATH / "cooling_ratio_calibration_results.csv"
+    PARETO_SWEEP_RESULTS_FILE_PATH: Path = CSV_DIR_PATH / "pareto_sweep_results.csv"
+    PHYSICAL_REALISM_TEST_RESULTS_FILE_PATH: Path = CSV_DIR_PATH / "physical_realism_test_results.csv"
+    SOC_SMOKE_TEST_RESULTS_FILE_PATH: Path = CSV_DIR_PATH / "soc_smoke_test_results.csv"
+    SOFTWARE_RESULTS_FILE_PATH: Path = CSV_DIR_PATH / "software_results.csv"
+    GRAPH_DIR_PATH: Path = OUTPUT_DIR_PATH / "graph"
 
     FIRMWARE_DIR_PATH: Path = MAIN_DIR_PATH / "firmware"
     ASM_DIR_PATH: Path = FIRMWARE_DIR_PATH / "asm"
@@ -177,6 +182,12 @@ if __name__ == "__main__":
         type = str,
         default = None,
         help = "Specify a single Cocotb test case to run (defaults to running all tests)."
+    )
+
+    parser.add_argument(
+        "--pareto",
+        action = "store_true",
+        help = "Run fixed-point Q-format pareto sweep and export analysis to csv."
     )
 
     args: Namespace = parser.parse_args()
@@ -542,8 +553,6 @@ if __name__ == "__main__":
 
     # -> Bit-True Q16.16 Fixed-Point Model.
     cfg_aircraft_engine_simulator_fixed_point = CfgAircraftEngineSimulatorFixedPoint(
-        int_bit_width = cfg.representation.int_bit_width,
-        fractional_bit_width = cfg.representation.fractional_bit_width,
         simulation_step = cfg.simulation.simulation_step,
         total_simulation_time = cfg.simulation.total_simulation_time,
         ambient_pressure_quantized = cfg.ambient.ambient_pressure_quantized,
@@ -562,46 +571,63 @@ if __name__ == "__main__":
         engine_datapath_fixed_point = engine_datapath_fixed_point
     )
 
-    # -> Telemetry Graph Visualizer.
+    # -> Telemetry Graph Visualizer (IEEE Publication Palette).
     cfg_graph_visualizer = CfgGraphVisualizer(
-        fuel_flow_floating_linestyle = "--",
-        fuel_flow_floating_color = "gray",
-        fuel_flow_floating_linewidth = 1.5,
-        fuel_flow_fixed_point_linestyle = ":",
-        fuel_flow_fixed_point_color = "black",
-        fuel_flow_fixed_point_linewidth = 1.5,
+        # Fuel Flow: Slate Grey (Floating = light, Fixed-Point = deep slate).
+        fuel_flow_floating_linestyle = "-",
+        fuel_flow_floating_color = "#94A3B8",
+        fuel_flow_floating_linewidth = 1.6,
+        fuel_flow_fixed_point_linestyle = "--",
+        fuel_flow_fixed_point_color = "#1E293B",
+        fuel_flow_fixed_point_linewidth = 1.8,
+
+        # Rotational Speed: Aerospace Blue (Floating = cobalt, Fixed-Point = deep navy).
         speed_floating_linestyle = "-",
-        speed_floating_color = "blue",
-        speed_floating_linewidth = 2.0,
-        speed_fixed_point_linestyle = "-.",
-        speed_fixed_point_color = "darkblue",
+        speed_floating_color = "#38BDF8",
+        speed_floating_linewidth = 1.6,
+        speed_fixed_point_linestyle = "--",
+        speed_fixed_point_color = "#0369A1",
         speed_fixed_point_linewidth = 2.0,
-        fuel_flow_and_speed_grid_linestyle = ":",
-        fuel_flow_and_speed_grid_alpha = 0.6,
+
+        # Fuel Flow & Speed Grid.
+        fuel_flow_and_speed_grid_linestyle = "--",
+        fuel_flow_and_speed_grid_alpha = 0.5,
+
+        # Compressor Pressure: Amethyst / Royal Indigo.
         pressure_floating_linestyle = "-",
-        pressure_floating_color = "purple",
-        pressure_floating_linewidth = 2.0,
-        pressure_fixed_point_linestyle = "-.",
-        pressure_fixed_point_color = "indigo",
+        pressure_floating_color = "#A855F7",
+        pressure_floating_linewidth = 1.6,
+        pressure_fixed_point_linestyle = "--",
+        pressure_fixed_point_color = "#6B21A8",
         pressure_fixed_point_linewidth = 2.0,
-        pressure_grid_linestyle = ":",
-        pressure_grid_alpha = 0.6,
+
+        # Pressure Grid.
+        pressure_grid_linestyle = "--",
+        pressure_grid_alpha = 0.5,
+
+        # Exhaust Gas Temperature: Thermal Amber & Crimson.
         temperature_floating_linestyle = "-",
-        temperature_floating_color = "red",
-        temperature_floating_linewidth = 2.0,
-        temperature_fixed_point_linestyle = "-.",
-        temperature_fixed_point_color = "darkred",
+        temperature_floating_color = "#FB923C",
+        temperature_floating_linewidth = 1.6,
+        temperature_fixed_point_linestyle = "--",
+        temperature_fixed_point_color = "#C2410C",
         temperature_fixed_point_linewidth = 2.0,
-        temperature_grid_linestyle = ":",
-        temperature_grid_alpha = 0.6,
+
+        # Temperature Grid.
+        temperature_grid_linestyle = "--",
+        temperature_grid_alpha = 0.5,
+
+        # Failure & Safety Trip Thresholds.
         max_speed = cfg.limit.max_rotational_speed,
-        engine_failure_line_color = "darkred",
-        engine_failure_line_linestyle = ":",
-        engine_failure_line_linewidth = 1.5,
-        engine_failure_text_color = "darkred",
+        engine_failure_line_color = "#DC2626",
+        engine_failure_line_linestyle = "--",
+        engine_failure_line_linewidth = 1.6,
+        engine_failure_text_color = "#991B1B",
         engine_failure_text_fontsize = 9,
         engine_failure_text_fontweight = "bold",
-        plots_output_dir_path = OUTPUT_DIR_PATH
+
+        # Output directory.
+        graph_dir_path = GRAPH_DIR_PATH
     )
     graph_visualizer = GraphVisualizer(cfg_graph_visualizer = cfg_graph_visualizer)
 
@@ -660,6 +686,17 @@ if __name__ == "__main__":
         executable_locater = executable_locater
     )
 
+    # -> Pareto Sweeper.
+    cfg_pareto_sweeper = CfgParetoSweeper(
+        min_int_bit_width = 0, #TODO If possible, calculate dynamically?
+        max_int_bit_width = 32,
+        pareto_sweep_results_file_path = PARETO_SWEEP_RESULTS_FILE_PATH
+    )
+    pareto_sweeper = ParetoSweeper(
+        cfg_pareto_sweeper = cfg_pareto_sweeper,
+        aircraft_engine_simulator_fixed_point = aircraft_engine_simulator_fixed_point
+    )
+
     #* -------------------------------------------------------------------------
     #* [STAGE 7] System Identification & Calibration
     #* -------------------------------------------------------------------------
@@ -686,15 +723,11 @@ if __name__ == "__main__":
         sys.exit(0) # Calibration is an offline inspection task.
 
     #* -------------------------------------------------------------------------
-    #* [STAGE 8] Numerical Reference Execution & Quantization Analysis
+    #* [STAGE 8] Continuous 64-Bit Floating-Point Reference Execution
     #* -------------------------------------------------------------------------
-    # Executes Continuous 64-Bit Float Reference Simulation.
-    (   fuel_flow_history_floating,
-        speed_history_floating,
-        pressure_history_floating,
-        temperature_history_floating,
-        time_history,
-    ) = aircraft_engine_simulator_floating.run_simulation(
+    # Runs the continuous nonlinear ODE model using standard 64-bit floats to
+    #   establish the golden baseline trajectory.
+    aircraft_engine_simulator_results_floating: AircraftEngineSimulatorResults = aircraft_engine_simulator_floating.run_simulation(
         initial_conditions = (
             0.0,
             cfg.ambient.ambient_pressure,
@@ -702,28 +735,61 @@ if __name__ == "__main__":
         )
     )
 
-    # Executes Bit-True Fixed-Point Simulation.
-    (   fuel_flow_history_fixed_point,
-        speed_history_fixed_point,
-        pressure_history_fixed_point,
-        temperature_history_fixed_point,
-        engine_status_history,
-        _,
-    ) = aircraft_engine_simulator_fixed_point.run_simulation(
+    fuel_flow_history_floating: NDArray[float64] = aircraft_engine_simulator_results_floating.fuel_flow.astype(float64)
+    speed_history_floating: NDArray[float64] = aircraft_engine_simulator_results_floating.speed.astype(float64)
+    pressure_history_floating: NDArray[float64] = aircraft_engine_simulator_results_floating.pressure.astype(float64)
+    temperature_history_floating: NDArray[float64] = aircraft_engine_simulator_results_floating.temperature.astype(float64)
+
+    histories_floating: list[NDArray[float64]] = [
+        fuel_flow_history_floating,
+        speed_history_floating,
+        pressure_history_floating,
+        temperature_history_floating
+    ]
+
+    #* -------------------------------------------------------------------------
+    #* [STAGE 9] Fixed-Point Design-Space Exploration (Pareto Q-Format Sweep)
+    #* -------------------------------------------------------------------------
+    # Takes the floating reference and executes the pareto sweep across candidate-
+    #   bit-widths and exporting the results into csv file.
+    if args.pareto:
+        print()
+        print("Running Fixed-Point Pareto Sweep ...")
+
+        pareto_sweep_results_matrix: NDArray[float64] = pareto_sweeper.run_pareto_sweep(
+            state_names = STATE_NAMES,
+            histories_floating = histories_floating
+        )
+
+        graph_visualizer.run_pareto_visualization(
+            pareto_results_csv_file_path = PARETO_SWEEP_RESULTS_FILE_PATH,
+            show_plots = False,
+        )
+
+        sys.exit(0)
+
+    #* -------------------------------------------------------------------------
+    #* [STAGE 10] Nominal Fixed-Point Simulation & Quantization Analysis
+    #* -------------------------------------------------------------------------
+    # Runs the nominal fixed-point model (e.g. Q16.16), computes SQNR / RMSE residuals
+    #   against the float reference and triggers.
+    aircraft_engine_simulator_results_fixed_point: AircraftEngineSimulatorResults = aircraft_engine_simulator_fixed_point.run_simulation(
         initial_conditions = (
             0,
             cfg.ambient.ambient_pressure_quantized,
             cfg.ambient.ambient_temperature_quantized,
-        )
+        ),
+        int_bit_width = cfg.representation.int_bit_width,
+        fractional_bit_width = cfg.representation.fractional_bit_width
     )
 
     # Scales fixed-point integer LSBs back to physical engineering units for comparison.
     FIXED_POINT_SCALE_FACTOR: int = 2 ** cfg.representation.fractional_bit_width
 
-    fuel_flow_history_fixed_point_scaled: NDArray[float64] = fuel_flow_history_fixed_point / FIXED_POINT_SCALE_FACTOR
-    speed_history_fixed_point_scaled: NDArray[float64] = speed_history_fixed_point / FIXED_POINT_SCALE_FACTOR
-    pressure_history_fixed_point_scaled: NDArray[float64] = pressure_history_fixed_point / FIXED_POINT_SCALE_FACTOR
-    temperature_history_fixed_point_scaled: NDArray[float64] = temperature_history_fixed_point / FIXED_POINT_SCALE_FACTOR
+    fuel_flow_history_fixed_point_scaled: NDArray[float64] = aircraft_engine_simulator_results_fixed_point.fuel_flow / FIXED_POINT_SCALE_FACTOR
+    speed_history_fixed_point_scaled: NDArray[float64] = aircraft_engine_simulator_results_fixed_point.speed / FIXED_POINT_SCALE_FACTOR
+    pressure_history_fixed_point_scaled: NDArray[float64] = aircraft_engine_simulator_results_fixed_point.pressure / FIXED_POINT_SCALE_FACTOR
+    temperature_history_fixed_point_scaled: NDArray[float64] = aircraft_engine_simulator_results_fixed_point.temperature / FIXED_POINT_SCALE_FACTOR
 
     # Computes numerical quantization error residuals.
     print()
@@ -762,12 +828,12 @@ if __name__ == "__main__":
         )
 
     # Renders comparative verification waveforms.
-    graph_visualizer.run_engine_visualization( #TODO Change so that they dont use histories, but exports the dat as csv.
+    graph_visualizer.run_engine_visualization(
         histories_floating = (
-            fuel_flow_history_floating,
-            speed_history_floating,
-            pressure_history_floating,
-            temperature_history_floating,
+            aircraft_engine_simulator_results_floating.fuel_flow,
+            aircraft_engine_simulator_results_floating.speed,
+            aircraft_engine_simulator_results_floating.pressure,
+            aircraft_engine_simulator_results_floating.temperature,
         ),
         histories_fixed_point_scaled = (
             fuel_flow_history_fixed_point_scaled,
@@ -775,12 +841,12 @@ if __name__ == "__main__":
             pressure_history_fixed_point_scaled,
             temperature_history_fixed_point_scaled,
         ),
-        time_history = time_history,
+        time_history = aircraft_engine_simulator_results_fixed_point.time,
         show_plots = False
     )
 
     #* -------------------------------------------------------------------------
-    #* [STAGE 9] Domain Fidelity & Physical Realism Verification
+    #* [STAGE 11] Domain Fidelity & Physical Realism Verification
     #* -------------------------------------------------------------------------
     # Executes the verifier.
     (   physical_realism_fuel_flow_history,
@@ -841,7 +907,7 @@ if __name__ == "__main__":
         )
 
     #* -------------------------------------------------------------------------
-    #* [STAGE 10] Hardware Co-Simulation (Firmware, Cocotb & Icarus Verilog)
+    #* [STAGE 12] Hardware Co-Simulation (Firmware, Cocotb & Icarus Verilog)
     #* -------------------------------------------------------------------------
     runner: Runner = get_runner("icarus")
 
@@ -889,7 +955,7 @@ if __name__ == "__main__":
     )
 
     #* -------------------------------------------------------------------------
-    #* [STAGE 11] Automated Vivado Synthesis & Timing Closure (OOC)
+    #* [STAGE 13] Automated Vivado Synthesis & Timing Closure (OOC)
     #* -------------------------------------------------------------------------
     vivado_path: Path
 
