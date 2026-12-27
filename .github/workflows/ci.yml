@@ -125,7 +125,7 @@ jobs:
           name: simulation-results-${{ matrix.os }}
           #? path: Specifies which folders to zip.
           path: |
-            data/software_results.csv
+            data/output/csv/software_results.csv
             build/
           if-no-files-found: ignore
 
