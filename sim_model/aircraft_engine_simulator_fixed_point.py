@@ -65,11 +65,12 @@ from numpy.typing import NDArray
 from pandas import DataFrame
 
 # ------- Customs. -------
+from sim_model.aircraft_engine_simulator_results import AircraftEngineSimulatorResults
 from sim_model.engine_datapath_fixed_point import EngineDatapathFixedPoint
 from scripts.utils.quantize import quantize_float
 
 #* ======= Aircraft Engine Simulator's (Fixed Point Type) Config Dataclass =======
-@dataclass(frozen = True)
+@dataclass(frozen = True, slots = True)
 class CfgAircraftEngineSimulatorFixedPoint:
     """
     Configuration parameters for the discrete fixed-point engine simulator.
@@ -79,8 +80,6 @@ class CfgAircraftEngineSimulatorFixedPoint:
     pre-calculating the discrete Euler integration factors (dt / tau).
 
     Attributes:
-        int_bit_width (int): Bit width allocated for the integer portion of the representation (including sign bit).
-        fractional_bit_width (int): Bit width allocated for the fractional portion.
         simulation_step (float): Discrete integration time step (dt) used in the Euler solver [s].
         total_simulation_time (float): Total physical duration of the simulation run [s].
         ambient_pressure_quantized (int): Quantized baseline atmospheric air pressure (P_amb) [Raw LSBs].
@@ -94,10 +93,6 @@ class CfgAircraftEngineSimulatorFixedPoint:
         max_exhaust_gas_temperature_quantized (int): Quantized safety limit for engine thermal meltdown failures [Raw LSBs].
         software_results_file_path (Path): Filesystem path directory used to export reference verification datasets.
     """
-    # ------- Data Representation. -------
-    int_bit_width: int
-    fractional_bit_width: int
-
     # ------- Simulation. -------
     simulation_step: float
     total_simulation_time: float
@@ -164,24 +159,11 @@ class AircraftEngineSimulatorFixedPoint:
 
     def _fetch_current_fuel_flow(
             self,
-            k: float
+            k: float,
+            int_bit_width: int,
+            fractional_bit_width: int
     ) -> int:
-        """
-        Evaluates and quantizes the scheduled fuel flow rate based on simulation time.
-
-        Schedules an operational mission throttle profile:
-        - Idle: 10 kg/h for t < 2.0 s
-        - Throttle Slam (Rapid Acceleration): 90 kg/h for 2.0 s <= t < 18.0 s
-        - Throttle Chop (Deceleration): 10 kg/h for t >= 18.0 s
-
-        The physical fuel flow rate is quantized into a signed integer scaled by 2^fractional_bit_width.
-
-        Args:
-            k (float): Current physical simulation time in seconds.
-
-        Returns:
-            int: Quantized commanded fuel flow rate (W_f) in raw fixed-point LSBs.
-        """
+        #TODO AD
         fuel_flow_float: float
 
         # Idle fuel flow.
@@ -197,8 +179,8 @@ class AircraftEngineSimulatorFixedPoint:
         # Quantizes the fuel flow.
         return quantize_float(
             val = fuel_flow_float,
-            int_bit_width = self._cfg.int_bit_width,
-            fractional_bit_width = self._cfg.fractional_bit_width,
+            int_bit_width = int_bit_width,
+            fractional_bit_width = fractional_bit_width,
             signed = True
         )
 
@@ -348,36 +330,11 @@ class AircraftEngineSimulatorFixedPoint:
 
     def run_simulation(
             self,
-            initial_conditions: tuple[int, int, int]
-    ) -> histories_type:
-        """
-        Executes the bit-true fixed-point discrete engine simulation loop.
-
-        At each discrete time step (dt):
-        1. Evaluates fuel flow schedule based on simulation time.
-        2. If structural failure has tripped, cuts fuel to zero and zeros all gains.
-        3. Calculates target states via fixed-point multiply-shift operations.
-        4. Computes division-free discrete state derivatives using pre-calculated time factors.
-        5. Advances states using forward Euler accumulation.
-        6. Enforces deterministic lower clamping (N >= 0, P >= P_amb, T >= T_amb).
-        7. Evaluates safety thresholds (overspeed N > N_max, thermal meltdown T > T_max).
-        8. Exports complete input/output histories to CSV for hardware co-simulation assertions.
-
-        Args:
-            initial_conditions (tuple[int, int, int]): Initial state vector at t = 0 in raw LSBs:
-                - initial_speed (int): Initial rotational speed (N[0]).
-                - initial_pressure (int): Initial compressor pressure (P[0]).
-                - initial_temperature (int): Initial exhaust gas temperature (T[0]).
-
-        Returns:
-            histories_type: Tuple of 6 NumPy arrays containing:
-                - fuel_flow_history (NDArray[int64]): Quantized fuel flow over time [LSBs].
-                - speed_history (NDArray[int64]): Quantized rotational speed history [LSBs].
-                - pressure_history (NDArray[int64]): Quantized compressor pressure history [LSBs].
-                - temperature_history (NDArray[int64]): Quantized exhaust gas temperature history [LSBs].
-                - engine_status_history (NDArray[int64]): Structural failure flag history.
-                - time_history (NDArray[float64]): Deterministic simulation timestamps in seconds.
-        """
+            initial_conditions: tuple[int, int, int],
+            int_bit_width: int,
+            fractional_bit_width: int
+    ) -> AircraftEngineSimulatorResults:
+        #TODO AD
         # Calculates the total number of iterations needed.
         total_steps = int(
             np.ceil(self._cfg.total_simulation_time / self._cfg.simulation_step)
@@ -421,7 +378,11 @@ class AircraftEngineSimulatorFixedPoint:
 
             else:
                 # Fetches the inputs.
-                current_fuel_flow = self._fetch_current_fuel_flow(k = k)
+                current_fuel_flow = self._fetch_current_fuel_flow(
+                    k = k,
+                    int_bit_width = int_bit_width,
+                    fractional_bit_width = fractional_bit_width
+                )
 
             engine_status_history[i] = is_engine_broken
 
@@ -463,7 +424,11 @@ class AircraftEngineSimulatorFixedPoint:
             temperature_history[i+1] = next_temperature
 
         # Adds the last state of fuel flow and engine state to the history.
-        last_fuel_flow: int = self._fetch_current_fuel_flow(k = (total_steps * self._cfg.simulation_step))
+        last_fuel_flow: int = self._fetch_current_fuel_flow(
+            k = (total_steps * self._cfg.simulation_step),
+            int_bit_width = int_bit_width,
+            fractional_bit_width = fractional_bit_width
+        )
 
         fuel_flow_history[total_steps] = last_fuel_flow
 
@@ -482,4 +447,11 @@ class AircraftEngineSimulatorFixedPoint:
         # Exports the input and output histories.
         self._export_histories(histories = histories)
 
-        return histories
+        return AircraftEngineSimulatorResults(
+            fuel_flow = fuel_flow_history,
+            speed = speed_history,
+            pressure = pressure_history,
+            temperature = temperature_history,
+            time = time_history,
+            engine_status = engine_status_history
+        )
